@@ -21,6 +21,7 @@
     "drupal/search_api": "^1",
     "jacerider/neo": "^1",
     "jacerider/neo_settings": "^1",
-    "jacerider/neo_alchemist": "^1.2 || ^2 || ^3"
+    "jacerider/neo_alchemist": "^1.2 || ^2 || ^3",
+    "jacerider/neo_color": "^2"
   }
 }
