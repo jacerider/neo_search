@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\neo_search\Kernel;
 
+use Composer\Semver\Semver;
 use Drupal\Component\Serialization\Json;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\neo_search\SearchRunner;
@@ -210,11 +211,14 @@ class ClaimThemeComponentTest extends KernelTestBase {
    */
   public function testRequiresTheAlchemistCarryingTheClaim(): void {
     $composer = Json::decode($this->moduleFile('composer.json'));
+    $constraint = $composer['require']['jacerider/neo_alchemist'];
 
-    $this->assertSame(
-      '^1.2',
-      $composer['require']['jacerider/neo_alchemist']
-    );
+    // The claim arrived in 1.2: anything older is refused. The constraint is
+    // widened for each major that still carries it, so it is checked by what
+    // it allows rather than spelled out.
+    $this->assertFalse(Semver::satisfies('1.1.9', $constraint), $constraint);
+    $this->assertTrue(Semver::satisfies('1.2.0', $constraint), $constraint);
+    $this->assertTrue(Semver::satisfies('3.0.0', $constraint), $constraint);
   }
 
 }
