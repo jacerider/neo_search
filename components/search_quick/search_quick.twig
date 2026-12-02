@@ -46,10 +46,10 @@
           {% else %}
             <span class="block font-medium">{{ item.label }}</span>
             {% if item.type_label and not is_cards %}
-              <span class="block text-xs text-base-600">{{ item.type_label }}</span>
+              <span class="block text-xs text-neutral-600">{{ item.type_label }}</span>
             {% endif %}
             {% if item.excerpt %}
-              <span class="mt-0.5 block text-sm text-base-600 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-default [&_strong]:bg-transparent [&_strong]:font-semibold [&_strong]:text-default">{{ item.excerpt }}</span>
+              <span class="mt-0.5 block text-sm text-neutral-600 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-default [&_strong]:bg-transparent [&_strong]:font-semibold [&_strong]:text-default">{{ item.excerpt }}</span>
             {% endif %}
           {% endif %}
         </a>
@@ -65,10 +65,10 @@
    like a bug. The JS also toggles an `is-active` class if you prefer that hook. #}
 {% set item_classes = is_cards
   ? 'block py-1.5 text-default no-underline hover:text-primary aria-selected:text-primary'
-  : 'block px-4 py-2 text-default no-underline hover:bg-base-100 hover:text-primary aria-selected:bg-base-100 aria-selected:text-primary' %}
+  : 'block px-4 py-2 text-default no-underline hover:bg-neutral-100 hover:text-primary aria-selected:bg-neutral-100 aria-selected:text-primary' %}
 {% set group_title_classes = is_cards
-  ? 'mb-2 text-xs font-semibold uppercase tracking-wide text-base-600'
-  : 'px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-base-600' %}
+  ? 'mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-600'
+  : 'px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-neutral-600' %}
 
 {# attributes carries the scheme class (and anything a neo_component entity adds),
    so it must stay on the single root element. #}
@@ -76,12 +76,12 @@
 <div{{ attributes.addClass(root_classes) }}>
 
   {% if is_cards and results_label %}
-    <div class="mb-4 text-sm text-base-600" role="presentation">{{ results_label }}</div>
+    <div class="mb-4 text-sm text-neutral-600" role="presentation">{{ results_label }}</div>
   {% endif %}
 
   {% if empty %}
 
-    <div class="text-sm text-base-600 {{ not is_cards ? 'px-4 py-3' }}" role="presentation">{{ empty_message }}</div>
+    <div class="text-sm text-neutral-600 {{ not is_cards ? 'px-4 py-3' }}" role="presentation">{{ empty_message }}</div>
 
   {% elseif is_cards %}
 
@@ -114,7 +114,7 @@
   {% if all_results_url %}
     {% set all_classes = is_cards ? 'mt-6 pt-4' : 'px-4 py-3' %}
     <a href="{{ all_results_url }}" role="option" aria-selected="false"
-      class="{{ all_classes }} block border-t border-base-200 font-medium text-primary no-underline hover:underline aria-selected:underline">{{ all_results_label }}</a>
+      class="{{ all_classes }} block border-t border-neutral-200 font-medium text-primary no-underline hover:underline aria-selected:underline">{{ all_results_label }}</a>
   {% endif %}
 
 </div>
