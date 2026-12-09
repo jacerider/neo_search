@@ -182,3 +182,32 @@ neo_search.plugin.search_api:
     highlight:
       type: boolean
       label: 'Use highlight excerpts'
+
+plugin.plugin_configuration.search_api_processor.neo_search_group:
+  type: search_api.default_processor_configuration
+  label: 'Search group processor configuration'
+  mapping:
+    groups:
+      type: sequence
+      label: 'Groups'
+      sequence:
+        type: mapping
+        label: 'Group'
+        mapping:
+          id:
+            type: string
+            label: 'Group id'
+          label:
+            type: label
+            label: 'Group label'
+          weight:
+            type: integer
+            label: 'Weight'
+          keys:
+            type: sequence
+            label: 'Mapped datasource:bundle keys'
+            sequence:
+              type: string
+    fallback:
+      type: string
+      label: 'Fallback group id'

@@ -254,6 +254,7 @@ class SearchRunner {
       $sourceKeys[$index] = $item->groupId ?? match ($groupBy) {
         'bundle' => $item->bundle ?? $item->entityTypeId ?? 'other',
         'entity_type' => $item->entityTypeId ?? 'other',
+        'search_group' => $item->searchGroup ?? 'other',
         default => '',
       };
     }
@@ -288,18 +289,29 @@ class SearchRunner {
       }
     }
 
-    // Remaining items form auto groups in order of first appearance.
+    // Remaining items form auto groups in order of first appearance, except
+    // search groups, which keep the order configured on the index.
     if (($values['groups_other'] ?? 'visible') === 'visible') {
+      $definitions = $groupBy === 'search_group' ? $results->getGroupDefinitions() : [];
       $auto = [];
       foreach ($items as $index => $item) {
         if (isset($claimed[$index])) {
           continue;
         }
         $key = $sourceKeys[$index];
-        $auto[$key]['id'] = $key === '' ? 'results' : $key;
-        $auto[$key]['label'] = $this->deriveGroupLabel($key, $item, $groupBy);
-        $auto[$key]['weight'] = count($overrides) + count($auto);
+        if (!isset($auto[$key])) {
+          $auto[$key] = [
+            'id' => $key === '' ? 'results' : $key,
+            'label' => isset($definitions[$key]) ? (string) $definitions[$key]['label'] : $this->deriveGroupLabel($key, $item, $groupBy),
+            'weight' => count($overrides) + count($auto),
+            'items' => [],
+          ];
+        }
         $auto[$key]['items'][] = $item;
+      }
+      if ($definitions) {
+        $order = array_flip(array_keys($definitions));
+        uksort($auto, fn ($a, $b) => ($order[$a] ?? PHP_INT_MAX) <=> ($order[$b] ?? PHP_INT_MAX));
       }
       foreach ($auto as $group) {
         $groups[] = $group;

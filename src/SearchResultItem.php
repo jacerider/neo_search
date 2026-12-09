@@ -63,6 +63,17 @@ final class SearchResultItem {
   public ?string $typeLabel = NULL;
 
   /**
+   * The item's search group id, when the backend knows one.
+   *
+   * Set by the search_api backend from the index's "Search group" processor
+   * and read by the `search_group` grouping mode. Unlike $groupId it never
+   * overrides other grouping modes.
+   *
+   * @var string|null
+   */
+  public ?string $searchGroup = NULL;
+
+  /**
    * Converts the item to props for the search_quick component.
    *
    * Keys are snake_case because they are read from twig. $excerpt and $rendered

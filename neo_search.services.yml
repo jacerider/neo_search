@@ -34,6 +34,10 @@ services:
       - '@module_handler'
       - '@extension.list.module'
 
+  neo_search.group_map:
+    class: Drupal\neo_search\SearchGroupMap
+    arguments: ['@entity_type.manager']
+
   logger.channel.neo_search:
     parent: logger.channel_base
     arguments: ['neo_search']

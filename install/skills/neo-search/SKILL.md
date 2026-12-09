@@ -126,6 +126,27 @@ cushion setting. Theme rules that matter:
 maps source keys (bundle ids when grouping by bundle) into named groups, with
 label/weight/hidden per group; `groups_other` controls unmapped keys.
 
+**Group by site section across entity types** — use *search groups*, not
+overrides. The Search API processor `neo_search_group`
+(`src/Plugin/search_api/processor/SearchGroup.php`) maps `datasource:bundle`
+keys (`entity:node:page`, `entity:commerce_product:*`, or a bare datasource id)
+to group ids, with label and order, on the **index**. Enabling it adds the
+`neo_search_group` string field; any map change requires a reindex. Then:
+- a variation with `group_by: search_group` groups by it — the `search_api`
+  backend sets `SearchResultItem::$searchGroup` and hands the labels and order
+  over via `SearchResultSet::setGroupDefinitions()`; auto groups follow that
+  order, not first appearance. The group is resolved through the processor at
+  query time (same answer as the indexed value), so it does not depend on Solr
+  returning stored fields.
+- a Search API view filters on it with the stock `search_api_options` filter:
+  the property declares `allowed_values` (the group labels), which is what
+  makes Search API pick that handler. No custom views plugin.
+- code reads the map through `neo_search.group_map` (`getGroups()`,
+  `resolve()`, `getFieldId()`); never repeat group labels in variation or view
+  config.
+An exact bundle key beats a wildcard regardless of group order. Other backends
+(`entity_label`) leave `$searchGroup` NULL, so every item lands in `other`.
+
 **Restyle or re-lay-out the panel** — do NOT reach for CSS overrides or edit
 `panel.ts`. The theme already owns `<theme>/components/search_quick`: both
 components declare `neo_install: true`, so neo_alchemist copies them into the
@@ -228,6 +249,8 @@ value the user has not just typed.
 - Runner/envelope: `src/SearchRunner.php`, `src/SearchPayload.php`
 - Value objects: `src/SearchRequest.php`, `src/SearchResultItem.php`,
   `src/SearchResultSet.php`
+- Search groups: `src/Plugin/search_api/processor/SearchGroup.php`,
+  `src/SearchGroupMap.php` (`neo_search.group_map`)
 - Events: `src/Event/NeoSearchQueryEvent.php`, `src/Event/NeoSearchResultsEvent.php`
 - Backends: `src/Plugin/NeoSearch/SearchApiSearch.php`,
   `src/Plugin/NeoSearch/EntityLabelSearch.php`

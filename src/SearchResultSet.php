@@ -32,6 +32,16 @@ final class SearchResultSet implements RefinableCacheableDependencyInterface, \C
   protected array $groups = [];
 
   /**
+   * The search groups the backend knows, keyed by id.
+   *
+   * Each is ['id' => string, 'label' => string, 'weight' => int]. Supplies
+   * labels and order to the `search_group` grouping mode.
+   *
+   * @var array
+   */
+  protected array $groupDefinitions = [];
+
+  /**
    * Adds an item.
    */
   public function addItem(SearchResultItem $item): static {
@@ -89,6 +99,27 @@ final class SearchResultSet implements RefinableCacheableDependencyInterface, \C
    */
   public function setGroups(array $groups): static {
     $this->groups = $groups;
+    return $this;
+  }
+
+  /**
+   * Gets the search group definitions.
+   *
+   * @return array
+   *   Arrays of ['id', 'label', 'weight'], keyed by id.
+   */
+  public function getGroupDefinitions(): array {
+    return $this->groupDefinitions;
+  }
+
+  /**
+   * Sets the search group definitions.
+   *
+   * @param array $definitions
+   *   Arrays of ['id', 'label', 'weight'], keyed by id.
+   */
+  public function setGroupDefinitions(array $definitions): static {
+    $this->groupDefinitions = $definitions;
     return $this;
   }
 

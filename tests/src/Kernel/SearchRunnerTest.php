@@ -184,6 +184,39 @@ class SearchRunnerTest extends KernelTestBase {
   }
 
   /**
+   * Tests grouping by search group: labels and order from the definitions.
+   */
+  public function testSearchGroupGrouping(): void {
+    $this->config('neo_search.settings')
+      ->set('group_by', 'search_group')
+      ->save();
+
+    // "a p" matches Alpha page, Gamma page (content) and Delta project
+    // (work). Delta scores last, but "work" is configured first.
+    $html = $this->runner()->run('neo_search', 'a p')->data['html'];
+    $this->assertStringContainsString('Our work', $html);
+    $this->assertStringContainsString('Content', $html);
+    $this->assertLessThan(strpos($html, 'Content'), strpos($html, 'Our work'));
+    $this->assertLessThan(strpos($html, 'Alpha page'), strpos($html, 'Delta project'));
+    // Within a group, items keep score order.
+    $this->assertLessThan(strpos($html, 'Gamma page'), strpos($html, 'Alpha page'));
+  }
+
+  /**
+   * Tests that the search group field is ignored by the other modes.
+   */
+  public function testSearchGroupDoesNotLeakIntoBundleGrouping(): void {
+    $this->config('neo_search.settings')
+      ->set('group_by', 'bundle')
+      ->save();
+
+    $html = $this->runner()->run('neo_search', 'a p')->data['html'];
+    $this->assertStringNotContainsString('Our work', $html);
+    // Bundle groups come out in first-appearance (score) order as before.
+    $this->assertLessThan(strpos($html, 'Delta project'), strpos($html, 'Alpha page'));
+  }
+
+  /**
    * Tests that unmapped results honor the groups_other setting.
    */
   public function testUnmappedGroupBehavior(): void {

@@ -15,6 +15,7 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Utility\Error;
 use Drupal\neo_search\Attribute\NeoSearch;
 use Drupal\neo_search\NeoSearchPluginBase;
+use Drupal\neo_search\SearchGroupMap;
 use Drupal\neo_search\SearchRequest;
 use Drupal\neo_search\SearchResultItem;
 use Drupal\neo_search\SearchResultSet;
@@ -64,6 +65,11 @@ class SearchApiSearch extends NeoSearchPluginBase implements ContainerFactoryPlu
   protected $parseModeManager;
 
   /**
+   * The search group map.
+   */
+  protected SearchGroupMap $groupMap;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
@@ -73,6 +79,7 @@ class SearchApiSearch extends NeoSearchPluginBase implements ContainerFactoryPlu
     $instance->moduleHandler = $container->get('module_handler');
     $instance->queryHelper = $container->has('search_api.query_helper') ? $container->get('search_api.query_helper') : NULL;
     $instance->parseModeManager = $container->has('plugin.manager.search_api.parse_mode') ? $container->get('plugin.manager.search_api.parse_mode') : NULL;
+    $instance->groupMap = $container->get('neo_search.group_map');
     return $instance;
   }
 
@@ -263,6 +270,17 @@ class SearchApiSearch extends NeoSearchPluginBase implements ContainerFactoryPlu
     ]);
     $listTags = [];
 
+    // The index's search groups, when its processor is on. The group is
+    // resolved through the same processor the index used, so it matches the
+    // indexed value without relying on the backend returning stored fields.
+    $groupProcessor = $this->groupMap->getProcessor($index);
+    if ($groupProcessor) {
+      $results->setGroupDefinitions(array_map(
+        fn (array $group) => array_diff_key($group, ['keys' => TRUE]),
+        $groupProcessor->getGroups(),
+      ));
+    }
+
     foreach ($resultSet as $item) {
       try {
         $object = $item->getOriginalObject();
@@ -293,6 +311,9 @@ class SearchApiSearch extends NeoSearchPluginBase implements ContainerFactoryPlu
       );
       $bundleInfo = $this->bundleInfo->getBundleInfo($entity->getEntityTypeId());
       $resultItem->typeLabel = isset($bundleInfo[$entity->bundle()]) ? (string) $bundleInfo[$entity->bundle()]['label'] : NULL;
+      if ($groupProcessor) {
+        $resultItem->searchGroup = $groupProcessor->resolveGroup($item->getDatasourceId(), $entity->bundle());
+      }
       if (!empty($this->configuration['highlight']) && ($excerpt = $item->getExcerpt())) {
         $resultItem->excerpt = Xss::filter($excerpt, ['mark', 'strong', 'em']);
       }

@@ -219,6 +219,10 @@ class SearchSettings extends SettingsBase {
         'none' => $this->t('No grouping'),
         'bundle' => $this->t('Bundle (content type)'),
         'entity_type' => $this->t('Entity type'),
+        'search_group' => $this->t('Search group'),
+      ],
+      'search_group' => [
+        '#description' => $this->t('Groups and their order come from the Search API index\'s "Search group" processor. Group override keys are search group ids.'),
       ],
       '#default_value' => $this->getValue('group_by'),
     ];

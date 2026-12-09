@@ -29,16 +29,22 @@ class TestSearch extends NeoSearchPluginBase {
 
     $results = new SearchResultSet();
     $fixtures = [
-      ['id' => 'node:1', 'label' => 'Alpha page', 'bundle' => 'page'],
-      ['id' => 'node:2', 'label' => 'Beta insight', 'bundle' => 'insight'],
-      ['id' => 'node:3', 'label' => 'Gamma page', 'bundle' => 'page'],
-      ['id' => 'node:4', 'label' => 'Delta project', 'bundle' => 'project'],
+      ['id' => 'node:1', 'label' => 'Alpha page', 'bundle' => 'page', 'group' => 'content'],
+      ['id' => 'node:2', 'label' => 'Beta insight', 'bundle' => 'insight', 'group' => 'content'],
+      ['id' => 'node:3', 'label' => 'Gamma page', 'bundle' => 'page', 'group' => 'content'],
+      ['id' => 'node:4', 'label' => 'Delta project', 'bundle' => 'project', 'group' => 'work'],
     ];
+    // As the search_api backend does with the index's search group processor:
+    // "work" is configured first even though its item scores last.
+    $results->setGroupDefinitions([
+      'work' => ['id' => 'work', 'label' => 'Our work', 'weight' => 0],
+      'content' => ['id' => 'content', 'label' => 'Content', 'weight' => 1],
+    ]);
     foreach ($fixtures as $weight => $fixture) {
       if (!str_contains(strtolower($fixture['label']), strtolower($request->query))) {
         continue;
       }
-      $results->addItem(new SearchResultItem(
+      $item = new SearchResultItem(
         id: $fixture['id'],
         label: $fixture['label'],
         url: '/' . str_replace(':', '/', $fixture['id']),
@@ -46,7 +52,9 @@ class TestSearch extends NeoSearchPluginBase {
         entityId: explode(':', $fixture['id'])[1],
         bundle: $fixture['bundle'],
         weight: $weight,
-      ));
+      );
+      $item->searchGroup = $fixture['group'];
+      $results->addItem($item);
     }
     $results->addCacheTags(['neo_search_test:results']);
     return $results;

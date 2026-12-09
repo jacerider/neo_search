@@ -51,9 +51,9 @@ neo_settings pattern). Each variation is one quick search instance:
 - **Backend**: a `NeoSearch` plugin — `search_api` (pick index, fulltext
   fields, datasources, bundles, match mode, excerpts) or `entity_label`
   (dependency-free entity query fallback).
-- **Results**: limit, group-by (none / bundle / entity type), per-group limit,
-  and a **group overrides table** to rename, reorder, merge (map several
-  source keys into one group), or hide groups without code.
+- **Results**: limit, group-by (none / bundle / entity type / search group),
+  per-group limit, and a **group overrides table** to rename, reorder, merge
+  (map several source keys into one group), or hide groups without code.
 - **Display**: `list` (anchored dropdown) or `cards` (full-width mega panel
   under a configurable anchor element such as `header`), columns, min/max
   characters, debounce, optional per-entity-type view-mode rendering, and the
@@ -67,6 +67,38 @@ neo_settings pattern). Each variation is one quick search instance:
 
 Grant the **Use Neo Search quick search** permission to roles that may query
 the endpoint (typically anonymous + authenticated).
+
+## Search groups
+
+A *search group* is a site section ("Market", "Restaurants & Menus", "Pages")
+that can span datasources and bundles. Define the map once, on the Search API
+index, and both the quick search panel and the full search page use it.
+
+1. On the index's **Processors** tab, enable **Search group** and list the
+   groups, one per line, in display order:
+
+   ```
+   dine|Restaurants & Menus|entity:node:restaurant, entity:node:menu_section
+   market|Market|entity:commerce_product:*
+   page|Pages|entity:node:*
+   ```
+
+   A key is `datasource:bundle`, `datasource:*` or a bare datasource id. An
+   exact bundle key wins over a wildcard whatever the line order, so a
+   catch-all like `entity:node:*` can sit anywhere. **Fallback group** names
+   the group for items no key matches; empty leaves them without one.
+2. Saving adds the `neo_search_group` string field to the index and queues a
+   reindex (any change to the map does).
+3. In a variation, set **Group results by → Search group**. Groups take their
+   labels and order from the index; the overrides table still applies, keyed
+   by group id.
+4. On a Search API view, add the **Search group** field as an exposed filter.
+   Search API offers it as an options filter listing the group labels.
+
+In code, `neo_search.group_map` (`SearchGroupMap`) reads the groups of an
+index (`getGroups()`), resolves an item's group (`resolve()`) and finds the
+field id (`getFieldId()`). Result items from the `search_api` backend carry
+the id in `SearchResultItem::$searchGroup`.
 
 ## Endpoint
 
