@@ -98,6 +98,12 @@ neo_search:
       label: 'View modes per entity type'
       sequence:
         type: string
+    item_data:
+      type: boolean
+      label: 'Resolve card data'
+    image_style:
+      type: string
+      label: 'Card image style'
     all_results_type:
       type: string
       label: 'All results link type'
@@ -211,3 +217,17 @@ plugin.plugin_configuration.search_api_processor.neo_search_group:
     fallback:
       type: string
       label: 'Fallback group id'
+
+views.field.neo_search_item_data:
+  type: views_field
+  label: 'Card data'
+  mapping:
+    key:
+      type: string
+      label: 'Key'
+    image_style:
+      type: string
+      label: 'Image style'
+    separator:
+      type: string
+      label: 'Separator'

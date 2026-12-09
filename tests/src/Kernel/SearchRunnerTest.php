@@ -102,6 +102,31 @@ class SearchRunnerTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a variation without card data renders exactly as 1.1.0 did.
+   *
+   * The fixtures were captured from 1.1.0's code path before card data
+   * existed. Item data is opt-in, so the markup has to match byte for byte.
+   */
+  public function testOutputUnchangedWithoutItemData(): void {
+    $fixtures = dirname(__DIR__, 2) . '/fixtures';
+    $html = $this->runner()->run('neo_search', 'page')->data['html'];
+    $this->assertSame(file_get_contents($fixtures . '/panel-list.html'), $html);
+  }
+
+  /**
+   * Tests the cards display against its 1.1.0 fixture.
+   */
+  public function testCardsOutputUnchangedWithoutItemData(): void {
+    $this->config('neo_search.settings')
+      ->set('display', 'cards')
+      ->set('group_by', 'bundle')
+      ->save();
+    $fixtures = dirname(__DIR__, 2) . '/fixtures';
+    $html = $this->runner()->run('neo_search', 'page')->data['html'];
+    $this->assertSame(file_get_contents($fixtures . '/panel-cards.html'), $html);
+  }
+
+  /**
    * Tests that the cards display renders the token-substituted results label.
    */
   public function testCardsDisplayResultsLabel(): void {

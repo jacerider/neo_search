@@ -100,6 +100,61 @@ index (`getGroups()`), resolves an item's group (`resolve()`) and finds the
 field id (`getFieldId()`). Result items from the `search_api` backend carry
 the id in `SearchResultItem::$searchGroup`.
 
+## Card data
+
+Each result can carry *card data*: an image, a kicker (a short label above the
+title), a meta line (a price, a date), a crumb and status badges. One service
+builds it, so the quick search panel and a results view show the same thing.
+
+1. In a variation, turn on **Display → Resolve card data**, and pick a **Card
+   image style**. The panel component then gets `item.data` on every
+   entity-backed result, with `data.image` already built at that style.
+   Turned off (the default), the panel renders exactly as before.
+2. Fill the data per bundle with an event subscriber. Defaults are already set:
+   the bundle label as the kicker and the label's first letter as `initial`
+   (the tile shown when there is no image).
+
+   ```php
+   public static function getSubscribedEvents(): array {
+     return [NeoSearchItemDataEvent::EVENT_NAME => 'onItemData'];
+   }
+
+   public function onItemData(NeoSearchItemDataEvent $event): void {
+     $entity = $event->entity;
+     if ($entity->bundle() !== 'event') {
+       return;
+     }
+     $data = $event->data;
+     $data->setImageFromField($entity, 'field_media', $event->account);
+     $data->kicker = $entity->get('field_kind')->entity?->label();
+     $data->meta = $this->formatDate($entity);
+     if ($this->isPast($entity)) {
+       $data->badges[] = 'Past';
+     }
+     // Anything the values depend on beyond $entity itself.
+     $data->addCacheableDependency($entity->get('field_kind')->entity);
+   }
+   ```
+
+   `setImageFromField()` takes an image field or a media reference, checks
+   view access, and adds the media and file as dependencies. Add whatever
+   else a value reads with `addCacheableDependency()`: the panel's cache
+   entry invalidates with it. `$event->context` is `quick` (the panel) or
+   `list` (a results view) if a value should differ between them.
+   `$data->actions` holds render arrays (an add-to-cart form, say) for
+   consumers that allow them; the panel never prints them, since every panel
+   row is a link.
+3. On a Search API view, add **Search: Card data** fields, one per key you
+   need (kicker, meta, crumb, badges, initial, image, image URL, image alt
+   text, actions). Each renders one value, so a neo_component view binding can
+   map it into a prop as a `_view:` column. The image keys take an image
+   style; crumb and badges a separator. In code,
+   `$view->field[$id]->getItemData($row)` returns the whole `SearchItemData`.
+
+In code, `neo_search.item_data` (`SearchItemDataResolver`) has `resolve($entity,
+$context)`, memoized per request, and `prepareImage($data, $style,
+$cacheability)`.
+
 ## Endpoint
 
 `GET /api/neo/search/{variation}?q={text}` → JSON envelope:

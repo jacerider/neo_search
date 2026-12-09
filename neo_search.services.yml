@@ -24,7 +24,19 @@ services:
       - '@plugin.manager.sdc'
       - '@theme.manager'
       - '@logger.channel.neo_search'
+      - '@neo_search.item_data'
       - '%cache_contexts%'
+
+  neo_search.item_data:
+    class: Drupal\neo_search\SearchItemDataResolver
+    arguments:
+      - '@event_dispatcher'
+      - '@entity_type.manager'
+      - '@entity_type.bundle.info'
+      - '@file_url_generator'
+      - '@current_user'
+    tags:
+      - { name: kernel.reset, method: reset }
 
   neo_search.setup:
     class: Drupal\neo_search\SearchSetup

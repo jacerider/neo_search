@@ -19,6 +19,8 @@ debounce: 200
 breakpoint: ''
 render_items: false
 view_modes: {}
+item_data: false
+image_style: ''
 all_results_type: none
 all_results_url: ''
 all_results_view: ''

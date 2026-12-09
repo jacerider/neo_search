@@ -165,3 +165,31 @@ function neo_search_update_10003(): string {
     ? sprintf('Added the surround settings: %s.', implode(', ', $added))
     : 'The surround settings were already present.';
 }
+
+/**
+ * Backfills the card data settings into the base config.
+ *
+ * Base config only, for the same reason as neo_search_update_10003().
+ */
+function neo_search_update_10004(): string {
+  $config = \Drupal::configFactory()->getEditable('neo_search.settings');
+  $defaults = [
+    'item_data' => FALSE,
+    'image_style' => '',
+  ];
+
+  $added = [];
+  foreach ($defaults as $key => $value) {
+    if ($config->get($key) === NULL) {
+      $config->set($key, $value);
+      $added[] = $key;
+    }
+  }
+  if ($added) {
+    $config->save();
+  }
+
+  return $added
+    ? sprintf('Added the card data settings: %s.', implode(', ', $added))
+    : 'The card data settings were already present.';
+}

@@ -61,6 +61,25 @@ function neo_search_page_attachments(array &$attachments) {
 }
 
 /**
+ * Implements hook_views_data_alter().
+ *
+ * Offers the card data field on every Search API index.
+ */
+function neo_search_views_data_alter(array &$data) {
+  foreach (array_keys($data) as $table) {
+    if (!str_starts_with((string) $table, 'search_api_index_')) {
+      continue;
+    }
+    $data[$table]['neo_search_item_data'] = [
+      'group' => t('Search'),
+      'title' => t('Card data'),
+      'help' => t('One key of the result card data (image, kicker, meta, crumb, badges) from neo_search.'),
+      'field' => ['id' => 'neo_search_item_data'],
+    ];
+  }
+}
+
+/**
  * Implements hook_themes_installed().
  *
  * Points the panel at the theme's copy of search_quick once there is one.

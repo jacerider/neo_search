@@ -74,6 +74,16 @@ final class SearchResultItem {
   public ?string $searchGroup = NULL;
 
   /**
+   * Card data, when the variation resolves it.
+   *
+   * Set by the runner when the variation's "Resolve card data" setting is on,
+   * with the image already prepared at the variation's image style.
+   *
+   * @var \Drupal\neo_search\SearchItemData|null
+   */
+  public ?SearchItemData $data = NULL;
+
+  /**
    * Converts the item to props for the search_quick component.
    *
    * Keys are snake_case because they are read from twig. $excerpt and $rendered
@@ -85,7 +95,7 @@ final class SearchResultItem {
    *   The prop representation.
    */
   public function toProps(): array {
-    return [
+    $props = [
       'id' => $this->id,
       'label' => $this->label,
       'url' => $this->url,
@@ -96,6 +106,12 @@ final class SearchResultItem {
       'rendered' => $this->rendered === NULL ? NULL : Markup::create($this->rendered),
       'extra' => $this->extra,
     ];
+    // Only when resolved, so a variation without card data hands its
+    // component exactly the props it always has.
+    if ($this->data) {
+      $props['data'] = $this->data->toProps();
+    }
+    return $props;
   }
 
 }

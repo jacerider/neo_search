@@ -357,6 +357,26 @@ class SearchSettings extends SettingsBase {
       '#default_value' => $this->getValue('render_items'),
     ];
     $form['display']['view_modes'] = $this->buildViewModes($parents, $selector);
+    $form['display']['item_data'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Resolve card data'),
+      '#description' => $this->t('Give each result an image, kicker, meta line, crumb and badges, passed to the panel component as <code>item.data</code>. Sites fill these per bundle with a <code>NeoSearchItemDataEvent</code> subscriber; without one, each result gets its bundle label as the kicker and the first letter of its label as the initial.'),
+      '#default_value' => $this->getValue('item_data'),
+    ];
+    $form['display']['image_style'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Card image style'),
+      '#options' => $this->getImageStyleOptions(),
+      '#empty_option' => $this->t('- Original image -'),
+      '#empty_value' => '',
+      '#default_value' => $this->getValue('image_style'),
+      '#access' => $this->entityTypeManager->hasDefinition('image_style'),
+      '#states' => [
+        'visible' => [
+          ':input[name="' . $selector . '[item_data]"]' => ['checked' => TRUE],
+        ],
+      ],
+    ];
 
     // -- All results link.
     $form['all_results'] = [
@@ -735,6 +755,21 @@ class SearchSettings extends SettingsBase {
     }
 
     return $values;
+  }
+
+  /**
+   * Gets the image style options.
+   */
+  protected function getImageStyleOptions(): array {
+    if (!$this->entityTypeManager->hasDefinition('image_style')) {
+      return [];
+    }
+    $options = [];
+    foreach ($this->entityTypeManager->getStorage('image_style')->loadMultiple() as $id => $style) {
+      $options[$id] = $style->label();
+    }
+    asort($options);
+    return $options;
   }
 
   /**

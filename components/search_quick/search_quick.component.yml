@@ -134,3 +134,49 @@ props:
                   type: [object, array]
                   title: 'Extra data'
                   description: 'Arbitrary per-item data set by a search plugin or a NeoSearchResultsEvent subscriber.'
+                data:
+                  type: [object, 'null']
+                  title: 'Card data'
+                  description: 'Image, kicker, meta, crumb and badges from the item data resolver. Present only when the variation''s "Resolve card data" setting is on; absent otherwise, so test it before reading from it. Every text value is plain text.'
+                  properties:
+                    image:
+                      type: [object, 'null']
+                      title: 'Image'
+                      description: 'Already built at the variation''s image style. NULL when the item has no image: show the initial tile instead.'
+                      properties:
+                        url:
+                          type: string
+                          title: 'URL'
+                        alt:
+                          type: string
+                          title: 'Alt text'
+                        width:
+                          type: [integer, 'null']
+                          title: 'Width'
+                        height:
+                          type: [integer, 'null']
+                          title: 'Height'
+                    kicker:
+                      type: [string, 'null']
+                      title: 'Kicker'
+                      description: 'A short label above the title. Defaults to the bundle label.'
+                    meta:
+                      type: [string, 'null']
+                      title: 'Meta'
+                      description: 'A short line under the title, such as a price or a date.'
+                    crumb:
+                      type: array
+                      title: 'Crumb'
+                      description: 'Breadcrumb segments, outermost first.'
+                      items:
+                        type: string
+                    badges:
+                      type: array
+                      title: 'Badges'
+                      description: 'Short status labels, such as "Past" or "Sold out".'
+                      items:
+                        type: string
+                    initial:
+                      type: string
+                      title: 'Initial'
+                      description: 'The fallback tile letter. Defaults to the first letter of the label.'

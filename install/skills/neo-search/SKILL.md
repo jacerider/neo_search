@@ -147,6 +147,27 @@ to group ids, with label and order, on the **index**. Enabling it adds the
 An exact bundle key beats a wildcard regardless of group order. Other backends
 (`entity_label`) leave `$searchGroup` NULL, so every item lands in `other`.
 
+**Give results an image, kicker, price or date (card data):** turn on the
+variation's `item_data` (*Display → Resolve card data*) and set `image_style`,
+then subscribe to `NeoSearchItemDataEvent::EVENT_NAME`
+(`neo_search_item_data`) and fill `$event->data` (`SearchItemData`: `image`,
+`kicker`, `meta`, `crumb`, `badges`, `initial`, `actions`) per bundle. The
+resolver `neo_search.item_data` (`src/SearchItemDataResolver.php`) sets the
+defaults first (bundle label as kicker, label initial), memoizes per entity +
+context (`quick` | `list`) + account, and the runner merges the data's
+cacheability into the cached panel, so a subscriber that reads another entity
+MUST `addCacheableDependency()` it on the data or the panel goes stale.
+`setImageFromField($entity, $field, $account)` follows image fields and media
+references with access checks. The image is a URI until a consumer calls
+`prepareImage()`; `toProps()` omits an unprepared image. The panel gets
+`item.data` only when `item_data` is on (off = byte-identical to 1.1.0,
+asserted against `tests/fixtures/panel-*.html`); the panel never prints
+`actions` (rows are links). Results views get the same data through the
+`neo_search_item_data` Views field (`src/Plugin/views/field/SearchItemDataField.php`,
+registered on every `search_api_index_*` table in `neo_search_views_data_alter()`):
+one instance per key, because Alchemist's `_view:` column mapping reads one
+rendered string per field.
+
 **Restyle or re-lay-out the panel** — do NOT reach for CSS overrides or edit
 `panel.ts`. The theme already owns `<theme>/components/search_quick`: both
 components declare `neo_install: true`, so neo_alchemist copies them into the
@@ -251,7 +272,10 @@ value the user has not just typed.
   `src/SearchResultSet.php`
 - Search groups: `src/Plugin/search_api/processor/SearchGroup.php`,
   `src/SearchGroupMap.php` (`neo_search.group_map`)
-- Events: `src/Event/NeoSearchQueryEvent.php`, `src/Event/NeoSearchResultsEvent.php`
+- Card data: `src/SearchItemData.php`, `src/SearchItemDataResolver.php`
+  (`neo_search.item_data`), `src/Plugin/views/field/SearchItemDataField.php`
+- Events: `src/Event/NeoSearchQueryEvent.php`, `src/Event/NeoSearchResultsEvent.php`,
+  `src/Event/NeoSearchItemDataEvent.php`
 - Backends: `src/Plugin/NeoSearch/SearchApiSearch.php`,
   `src/Plugin/NeoSearch/EntityLabelSearch.php`
 - Settings: `src/Settings/SearchSettings.php`, `config/schema/neo_search.schema.yml`

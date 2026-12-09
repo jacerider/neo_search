@@ -11,6 +11,7 @@ use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Cache\Context\CacheContextsManager;
 use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Entity\TranslatableInterface;
 use Drupal\Core\Flood\FloodInterface;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Render\BubbleableMetadata;
@@ -65,6 +66,7 @@ class SearchRunner {
     protected ComponentPluginManager $componentManager,
     protected ThemeManagerInterface $themeManager,
     protected LoggerInterface $logger,
+    protected SearchItemDataResolver $itemData,
     protected array $validCacheContexts = [],
   ) {}
 
@@ -178,6 +180,10 @@ class SearchRunner {
     // not touch this bin, so an edited search_quick.twig kept serving stale
     // HTML until a full `drush cr`.
     $cacheability->addCacheTags(['neo_search', 'rendered']);
+
+    if (!empty($values['item_data'])) {
+      $this->resolveItemData($results, $request, $values, $cacheability);
+    }
 
     if (!empty($values['render_items'])) {
       $this->renderItems($results, $request, $values, $cacheability);
@@ -348,6 +354,50 @@ class SearchRunner {
       }
     }
     return Html::escape(ucfirst(str_replace(['_', '-'], ' ', $key)));
+  }
+
+  /**
+   * Resolves card data for each entity-backed item.
+   *
+   * Runs after the results event, so items a subscriber injected get data too.
+   * The data's cacheability joins the response's: a subscriber that reads a
+   * referenced entity (a parent's image, a price) adds it there, and editing
+   * that entity then invalidates the cached panel.
+   */
+  protected function resolveItemData(SearchResultSet $results, SearchRequest $request, array $values, CacheableMetadata $cacheability): void {
+    $style = (string) ($values['image_style'] ?? '');
+    $ids = [];
+    foreach ($results->getGroups() as $group) {
+      foreach ($group['items'] as $item) {
+        if ($item->entityTypeId && $item->entityId) {
+          $ids[$item->entityTypeId][] = $item->entityId;
+        }
+      }
+    }
+    $entities = [];
+    foreach ($ids as $entityTypeId => $entityIds) {
+      if (!$this->entityTypeManager->hasDefinition($entityTypeId)) {
+        continue;
+      }
+      $entities[$entityTypeId] = $this->entityTypeManager
+        ->getStorage($entityTypeId)
+        ->loadMultiple(array_unique($entityIds));
+    }
+    foreach ($results->getGroups() as $group) {
+      foreach ($group['items'] as $item) {
+        $entity = $entities[$item->entityTypeId][$item->entityId] ?? NULL;
+        if (!$entity || !$entity->access('view', $request->account)) {
+          continue;
+        }
+        if ($entity instanceof TranslatableInterface && $entity->hasTranslation($request->langcode)) {
+          $entity = $entity->getTranslation($request->langcode);
+        }
+        $data = $this->itemData->resolve($entity, SearchItemDataResolver::CONTEXT_QUICK, $request->account);
+        $this->itemData->prepareImage($data, $style, $cacheability);
+        $cacheability->addCacheableDependency($data);
+        $item->data = $data;
+      }
+    }
   }
 
   /**

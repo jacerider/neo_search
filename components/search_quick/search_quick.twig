@@ -22,6 +22,10 @@
   so an edit lands on the next cache clear — `drush cr`, `drush neo-cc`, or the
   neo_build dev watcher, which runs neo-cc for you when a twig file changes.
 
+  `data` is only present when the variation resolves card data; every text
+  value in it is plain text, and data.image is already built at the
+  variation's image style.
+
   `excerpt` and `rendered` arrive pre-sanitized (Xss::filter down to
   mark/strong/em, and Drupal's render pipeline respectively) as Markup, so they
   print unescaped without |raw. `label` is plain text — never mark it |raw.
@@ -43,6 +47,36 @@
         <a href="{{ item.url }}" role="option" aria-selected="false" class="{{ item_classes }}">
           {% if item.rendered %}
             {{ item.rendered }}
+          {% elseif item.data %}
+            {# Card data: a thumbnail (or the initial tile), kicker, title and
+               meta. The thumbnail is decorative, since the title beside it
+               names the same thing, so its alt is left empty. #}
+            <span class="flex items-center gap-3">
+              {% if item.data.image %}
+                <img src="{{ item.data.image.url }}" alt=""{% if item.data.image.width %} width="{{ item.data.image.width }}"{% endif %}{% if item.data.image.height %} height="{{ item.data.image.height }}"{% endif %} loading="lazy" class="size-10 shrink-0 rounded object-cover">
+              {% else %}
+                <span class="flex size-10 shrink-0 items-center justify-center rounded bg-neutral-100 font-semibold text-neutral-600" aria-hidden="true">{{ item.data.initial }}</span>
+              {% endif %}
+              <span class="block min-w-0 flex-1">
+                {% if item.data.kicker %}
+                  <span class="block text-xs uppercase tracking-wide text-neutral-600">{{ item.data.kicker }}</span>
+                {% endif %}
+                <span class="block font-medium">{{ item.label }}</span>
+                {% if item.data.meta %}
+                  <span class="block text-sm text-neutral-600">{{ item.data.meta }}</span>
+                {% endif %}
+                {% if item.data.badges %}
+                  <span class="mt-1 flex flex-wrap gap-1">
+                    {% for badge in item.data.badges %}
+                      <span class="rounded bg-neutral-100 px-1.5 text-xs text-neutral-600">{{ badge }}</span>
+                    {% endfor %}
+                  </span>
+                {% endif %}
+                {% if item.excerpt %}
+                  <span class="mt-0.5 block text-sm text-neutral-600 [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-default [&_strong]:bg-transparent [&_strong]:font-semibold [&_strong]:text-default">{{ item.excerpt }}</span>
+                {% endif %}
+              </span>
+            </span>
           {% else %}
             <span class="block font-medium">{{ item.label }}</span>
             {% if item.type_label and not is_cards %}
