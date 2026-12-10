@@ -107,6 +107,11 @@ to anonymous + authenticated. No markup changes are needed.
 *Display → Panel alignment → End*: it measures the wrapper (wrapper selector,
 else the closest form), starts at its bottom edge and opens leftwards from its
 right edge. Ignored while surrounding.
+To keep it above a phone's keyboard, clamp the height with the panel's
+`--neo-search-viewport-room` (visible px below the anchor, kept current by the
+watch loop, whose key includes `visualViewport` height and offset):
+`--neo-search-max-height: min(74vh, var(--neo-search-viewport-room, 74vh))`.
+Opt-in: the module CSS never reads it.
 
 **Make the panel wrap the field ("surround")** — for a `list` panel whose input
 sits inside a styled wrapper (pill, icon, submit button), the default placement

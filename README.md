@@ -458,6 +458,19 @@ scope it):
 The placement code reads the panel's rendered width, so a width set this way is
 honoured; the viewport clamp still wins on narrow screens.
 
+To keep a tall panel inside what the visitor can actually see (a phone's
+on-screen keyboard shrinks the visible viewport, not the layout one), read
+`--neo-search-viewport-room`. The panel sets it while open: the px from the
+anchor's bottom edge to the bottom of the visual viewport, less 16px, never
+under 120px. The module's stylesheet does not use it, so it changes nothing
+until a theme does:
+
+```css
+.neo-search-panel[data-neo-search-variation="neo_search_header"] {
+  --neo-search-max-height: min(74vh, var(--neo-search-viewport-room, 74vh));
+}
+```
+
 A panel wider than its field usually belongs under the field's right edge, not
 its left. **Display → Panel alignment → End** does that: the panel measures the
 wrapper (the **wrapper selector**, else the input's closest `<form>`), starts at

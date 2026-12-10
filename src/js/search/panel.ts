@@ -51,8 +51,12 @@ export default class NeoSearchPanel {
       return;
     }
     const rect = this.resolveAnchor().getBoundingClientRect();
+    const viewport = window.visualViewport;
     // Only the values placement consumes, so an unrelated reflow is not churn.
-    const key = `${rect.top}|${rect.left}|${rect.width}|${rect.bottom}`;
+    // The visual viewport is in the key because an on-screen keyboard shrinks
+    // it without moving the anchor, and the room below has to follow.
+    const key = `${rect.top}|${rect.left}|${rect.width}|${rect.bottom}`
+      + `|${viewport?.height}|${viewport?.offsetTop}`;
     if (key !== this.anchorKey) {
       this.anchorKey = key;
       this.reposition();
@@ -332,6 +336,7 @@ export default class NeoSearchPanel {
       return;
     }
     const element = this.element;
+    this.setViewportRoom(element);
     if (this.config.display === 'cards') {
       // Horizontal placement comes from the stylesheet (Drupal displacement
       // variables); only the vertical position is computed.
@@ -363,6 +368,27 @@ export default class NeoSearchPanel {
     }
     element.style.left = `${Math.max(minLeft, left)}px`;
     element.style.right = 'auto';
+  }
+
+  /**
+   * Publishes the visible space below the anchor as a CSS variable.
+   *
+   * `--neo-search-viewport-room` is the height, in px, from the anchor's
+   * bottom edge to the bottom of the visual viewport, less a small margin:
+   * the room the panel has before an on-screen keyboard or the window edge
+   * hides it. The module's own stylesheet does not read it, so nothing
+   * changes until a theme opts in, typically with
+   * `--neo-search-max-height: min(70vh, var(--neo-search-viewport-room, 70vh))`.
+   * Kept current while the panel is open by the watch loop.
+   */
+  protected setViewportRoom(element: HTMLElement): void {
+    const rect = this.resolveAnchor().getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const bottom = viewport
+      ? viewport.offsetTop + viewport.height
+      : window.innerHeight;
+    const room = Math.max(120, Math.floor(bottom - rect.bottom - 16));
+    element.style.setProperty('--neo-search-viewport-room', `${room}px`);
   }
 
   /**
