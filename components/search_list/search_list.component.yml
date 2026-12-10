@@ -27,7 +27,7 @@ props:
     groups:
       type: array
       title: 'Result groups'
-      description: 'The grouped overview: one section per search group in best-match order, each with its count, a "view all" URL and its top results. Empty unless the bound view has the overview turned on and no group filter is applied.'
+      description: 'The grouped overview: one section per search group in best-match order, each with its count, a "view all" URL and its top results. Empty unless the bound view has the overview turned on and the group filter holds no group, or several.'
       examples: []
       items:
         type: object

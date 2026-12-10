@@ -15,10 +15,12 @@ use Symfony\Contracts\Service\ResetInterface;
 /**
  * Runs a search view as a grouped overview.
  *
- * With no group filter applied, a view that has overview settings and was
- * claimed by a binding that can render groups runs without its pager, up to
- * a cap, and its rows are bucketed by search group in best-match order. With
- * the group filter applied it runs as configured, a flat paged list.
+ * Unless the group filter narrows it to exactly one group, a view that has
+ * overview settings and was claimed by a binding that can render groups runs
+ * without its pager, up to a cap, and its rows are bucketed by search group in
+ * best-match order. Several groups selected (a multi-value filter) still give
+ * an overview, of just those groups. With one group selected the view runs as
+ * configured: a flat paged list of that group.
  *
  * Settings live on the view, as third-party settings:
  * `third_party_settings.neo_search.overview` with `group_filter` (the
@@ -76,7 +78,7 @@ class SearchOverview implements ResetInterface {
   }
 
   /**
-   * Switches a claimed view into the overview when no group is filtered.
+   * Switches a claimed view into the overview unless one group is filtered.
    *
    * Runs from hook_views_pre_build(), before the pager is initialized, so the
    * pager set here is the one the view uses: a "some" pager at the cap, which
@@ -89,7 +91,7 @@ class SearchOverview implements ResetInterface {
     }
     $this->claims[$viewId]--;
     $settings = $this->getSettings($view);
-    if (!$settings || $this->getGroupFilterValue($view, $settings) !== []) {
+    if (!$settings || count($this->getGroupFilterValue($view, $settings)) === 1) {
       return;
     }
     $index = $this->getIndex($view);

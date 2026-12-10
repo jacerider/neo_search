@@ -233,8 +233,9 @@ module's twig to show the chips.
 
 With no group selected, the `search_list` results page can show one section
 per search group, best match first, each with its top few results, a count
-and a "View all" link. Selecting a group (the link, or `?type=pages`) gives
-the normal paged list for that group. It needs [search groups](#search-groups)
+and a "View all" link. Selecting one group (the link, or `?type=pages`) gives
+the normal paged list for that group. With a multi-value group filter,
+selecting several groups gives an overview of just those. It needs [search groups](#search-groups)
 on the index.
 
 Two things turn it on, and both must be present:
@@ -242,7 +243,7 @@ Two things turn it on, and both must be present:
 - **The view** carries the settings, as
   `third_party_settings.neo_search.overview` on the search view:
   - `group_filter`: the identifier of the exposed filter on the group field,
-    e.g. `type`. The overview runs only while it is empty.
+    e.g. `type`. The overview runs unless it holds exactly one group.
   - `group_field`: the index field holding the group. Empty means the field
     the search group processor added.
   - `cap` (default 200): how many results the overview fetches in place of

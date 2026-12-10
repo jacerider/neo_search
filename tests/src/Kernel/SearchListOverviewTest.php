@@ -160,10 +160,16 @@ class SearchListOverviewTest extends KernelTestBase {
    *   Overrides for the overview settings setup writes when the index has
    *   the group processor.
    */
-  protected function createSearch(array $overview = []): void {
+  protected function createSearch(array $overview = [], bool $multiple = FALSE): void {
     $setup = $this->container->get('neo_search.setup');
     $values = $setup->buildViewValues(Index::load('site'), 'search');
     $values['display']['default']['display_options']['pager']['options']['items_per_page'] = 2;
+    foreach ($values['display']['default']['display_options']['filters'] as &$filter) {
+      if (($filter['expose']['identifier'] ?? NULL) === 'type') {
+        $filter['expose']['multiple'] = $multiple;
+      }
+    }
+    unset($filter);
     if (isset($values['third_party_settings']['neo_search']['overview'])) {
       $values['third_party_settings']['neo_search']['overview'] = $overview + $values['third_party_settings']['neo_search']['overview'];
     }
@@ -337,6 +343,25 @@ class SearchListOverviewTest extends KernelTestBase {
     $this->assertSame(['foo foo foo page one', 'foo foo page two'], $this->listTitles($html));
     $this->assertStringContainsString('3 results', $html);
     $this->assertStringContainsString('pager', $html);
+  }
+
+  /**
+   * Tests a multi-value group filter: one group lists, several overview.
+   */
+  public function testMultipleGroupFilter(): void {
+    $this->enableGroups();
+    $this->index();
+    $this->createSearch(['per_group' => 2], TRUE);
+
+    $html = $this->renderSearch(['s' => 'foo', 'type' => ['pages']]);
+    $this->assertSame([], $this->sections($html));
+    $this->assertSame(['foo foo foo page one', 'foo foo page two'], $this->listTitles($html));
+
+    $sections = $this->sections($this->renderSearch(['s' => 'foo', 'type' => ['articles', 'pages']]));
+    $this->assertSame(['Articles', 'Pages'], array_column($sections, 'label'));
+    $this->assertSame(['2', '3'], array_column($sections, 'count'));
+    // View all narrows to the one group, in the filter's array form.
+    $this->assertSame('/search?s=foo&type%5B0%5D=pages', $sections[1]['all']);
   }
 
   /**
