@@ -336,15 +336,33 @@ class SearchSettings extends SettingsBase {
         ],
       ],
     ];
-    $form['display']['surround_anchor'] = [
-      '#type' => 'textfield',
-      '#title' => $this->t('Surround wrapper selector'),
-      '#description' => $this->t("CSS selector of the wrapper, resolved as the nearest matching <em>ancestor</em> of each bound input — unlike the cards anchor above, which is looked up document-wide. Leave empty to use the input's closest <code>form</code>."),
-      '#default_value' => $this->getValue('surround_anchor'),
+    $form['display']['panel_align'] = [
+      '#type' => 'select',
+      '#title' => $this->t('Panel alignment'),
+      '#options' => [
+        'start' => $this->t('Start: hang from the input'),
+        'end' => $this->t("End: right-align to the input's wrapper"),
+      ],
+      '#description' => $this->t("End lines the dropdown's right edge up with the wrapper below (the input's closest <code>form</code> by default) and starts it at the wrapper's bottom edge, so a panel wider than the field opens leftwards. Give it a width from the theme, keyed on <code>[data-neo-search-variation]</code>. Ignored while surrounding the input."),
+      '#default_value' => $this->getValue('panel_align') ?: 'start',
       '#states' => [
         'visible' => [
           ':input[name="' . $selector . '[display]"]' => ['value' => 'list'],
-          ':input[name="' . $selector . '[surround]"]' => ['checked' => TRUE],
+          ':input[name="' . $selector . '[surround]"]' => ['checked' => FALSE],
+        ],
+      ],
+    ];
+    $form['display']['surround_anchor'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Wrapper selector'),
+      '#description' => $this->t("CSS selector of the wrapper used by <em>Surround the input</em> and by end alignment, resolved as the nearest matching <em>ancestor</em> of each bound input — unlike the cards anchor above, which is looked up document-wide. Leave empty to use the input's closest <code>form</code>."),
+      '#default_value' => $this->getValue('surround_anchor'),
+      // Not narrowed to surround/end with an 'or' list: variation forms append
+      // a keyed "Use Default" condition to every element's visible state, and a
+      // keyed entry turns an 'or' list into an AND of nonsense selectors.
+      '#states' => [
+        'visible' => [
+          ':input[name="' . $selector . '[display]"]' => ['value' => 'list'],
         ],
       ],
     ];

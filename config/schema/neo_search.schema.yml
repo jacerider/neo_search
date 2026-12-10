@@ -78,12 +78,15 @@ neo_search:
     panel_anchor:
       type: string
       label: 'Panel anchor selector'
+    panel_align:
+      type: string
+      label: 'Panel alignment'
     surround:
       type: boolean
       label: 'Surround the input'
     surround_anchor:
       type: string
-      label: 'Surround wrapper selector'
+      label: 'Wrapper selector'
     surround_overhang:
       type: integer
       label: 'Collar cushion (px)'

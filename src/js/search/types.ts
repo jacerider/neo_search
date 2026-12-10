@@ -40,6 +40,12 @@ export interface NeoSearchConfig {
   display: 'list' | 'cards';
   panelAnchor: string;
   /**
+   * List display: 'end' right-aligns the panel to the input's wrapper (the
+   * surround wrapper selector, else the closest form) instead of hanging it
+   * from the input's left edge. Ignored while surrounding.
+   */
+  panelAlign: 'start' | 'end';
+  /**
    * List display: align the panel to a wrapper around the input.
    *
    * The panel matches the wrapper's box instead of the bare input's, and the

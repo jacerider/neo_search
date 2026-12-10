@@ -48,6 +48,7 @@ function neo_search_page_attachments(array &$attachments) {
       // component, so it never reaches drupalSettings.
       'display' => $settings->getValue('display'),
       'panelAnchor' => (string) $settings->getValue('panel_anchor'),
+      'panelAlign' => $settings->getValue('panel_align') === 'end' ? 'end' : 'start',
       'surround' => (bool) $settings->getValue('surround'),
       'surroundAnchor' => (string) $settings->getValue('surround_anchor'),
       'surroundOverhang' => (int) $settings->getValue('surround_overhang'),

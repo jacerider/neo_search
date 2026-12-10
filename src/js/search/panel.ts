@@ -84,6 +84,17 @@ export default class NeoSearchPanel {
   }
 
   /**
+   * Whether a list panel lines its right edge up with the input's wrapper.
+   *
+   * Surround fixes both edges to the collar, so it takes precedence.
+   */
+  protected isEndAligned(): boolean {
+    return this.config.display === 'list'
+      && !this.isSurround()
+      && this.config.panelAlign === 'end';
+  }
+
+  /**
    * The element the panel measures itself against.
    *
    * The two anchor settings resolve differently on purpose: the cards anchor is
@@ -97,7 +108,7 @@ export default class NeoSearchPanel {
         && document.querySelector<HTMLElement>(this.config.panelAnchor);
       return anchor || this.input;
     }
-    if (this.isSurround()) {
+    if (this.isSurround() || this.isEndAligned()) {
       return this.input.closest<HTMLElement>(this.config.surroundAnchor || 'form') || this.input;
     }
     return this.input;
@@ -116,6 +127,9 @@ export default class NeoSearchPanel {
       element.classList.add('neo-search-panel--surround');
     }
     element.id = this.id;
+    // Lets a theme size and dress one variation's panel without touching the
+    // others: the panel is body-appended, so no ancestor can scope it.
+    element.dataset.neoSearchVariation = this.config.id;
     element.hidden = true;
     // Keep focus on the input while interacting with the panel; links still
     // receive their click.
@@ -335,12 +349,15 @@ export default class NeoSearchPanel {
     element.style.minWidth = `${rect.width}px`;
     element.style.maxWidth = `${Math.max(280, window.innerWidth - displace.left - displace.right - 16)}px`;
     element.style.top = `${rect.bottom + window.scrollY}px`;
-    let left = rect.left + window.scrollX;
-    // Keep the panel inside the displacement-free viewport; right-align to
-    // the input if needed.
     const width = element.offsetWidth;
     const minLeft = window.scrollX + displace.left + 8;
     const maxRight = window.scrollX + window.innerWidth - displace.right - 8;
+    // End alignment opens leftwards from the wrapper's right edge. Start hangs
+    // from the anchor's left edge and falls back to right-aligning only when
+    // it would overflow the displacement-free viewport.
+    let left = this.isEndAligned()
+      ? rect.right + window.scrollX - width
+      : rect.left + window.scrollX;
     if (left + width > maxRight) {
       left = Math.max(minLeft, rect.right + window.scrollX - width);
     }

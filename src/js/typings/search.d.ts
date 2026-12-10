@@ -33,6 +33,7 @@ declare namespace drupal {
         selectors: string[];
         display: 'list' | 'cards';
         panelAnchor: string;
+        panelAlign: 'start' | 'end';
         surround: boolean;
         surroundAnchor: string;
         surroundOverhang: number;

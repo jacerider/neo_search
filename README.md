@@ -61,6 +61,9 @@ neo_settings pattern). Each variation is one quick search instance:
 - **Surround the input** (`list` only): align the panel to a wrapper *around*
   the input instead of the input itself, so the two read as one surface — see
   [Surrounding the input](#surrounding-the-input).
+- **Panel alignment** (`list` only): `start` hangs the panel from the input;
+  `end` right-aligns it to the input's wrapper so a panel wider than the field
+  opens leftwards (see [Sizing one variation's panel](#sizing-one-variations-panel)).
 - **All results link**: derived from a search view (path and exposed filter
   identifier are read from the view — nothing hardcoded), or a custom URL
   with a `[query]` token.
@@ -382,7 +385,7 @@ the panel at that wrapper instead:
   so the theme's padding has one source of truth;
 - the panel drops its top border and top radius (`.neo-search-panel--surround`).
 
-**Surround wrapper selector** is resolved as the closest matching *ancestor* of
+**Wrapper selector** is resolved as the closest matching *ancestor* of
 each bound input — unlike the cards **panel anchor**, which is looked up
 document-wide. Several inputs can share a variation, and `querySelector` would
 hand them all the first match. Empty means the input's closest `<form>`.
@@ -398,6 +401,29 @@ will cover whatever sits beside the field.
 If the wrapper lives inside a scheme scope (a dark header, say) while the panel
 does not, the two will not match: reset the collar's scope so `bg-default`
 resolves the same way it does at body level.
+
+## Sizing one variation's panel
+
+The panel element carries `data-neo-search-variation="<variation id>"`, so a
+theme can give one variation's panel its own width, height or border without
+touching the others (the panel is appended to `<body>`, so no ancestor can
+scope it):
+
+```css
+.neo-search-panel[data-neo-search-variation="neo_search_header"] {
+  width: 440px;
+  --neo-search-max-height: 74vh;
+}
+```
+
+The placement code reads the panel's rendered width, so a width set this way is
+honoured; the viewport clamp still wins on narrow screens.
+
+A panel wider than its field usually belongs under the field's right edge, not
+its left. **Display → Panel alignment → End** does that: the panel measures the
+wrapper (the **wrapper selector**, else the input's closest `<form>`), starts at
+its bottom edge and lines its right edge up with the wrapper's. It is ignored
+while surrounding the input, which already fixes both edges.
 
 ## Theming
 

@@ -13,6 +13,7 @@ display: list
 component: 'neo_search:search_quick'
 columns: 3
 panel_anchor: ''
+panel_align: start
 surround: false
 surround_anchor: ''
 surround_overhang: 10

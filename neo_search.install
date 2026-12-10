@@ -252,3 +252,17 @@ function neo_search_update_10006(): string {
     ? sprintf('Added the popular searches settings: %s.', implode(', ', $added))
     : 'The popular searches settings were already present.';
 }
+
+/**
+ * Backfills the panel alignment setting into the base config.
+ *
+ * Base config only, for the same reason as neo_search_update_10003().
+ */
+function neo_search_update_10007(): string {
+  $config = \Drupal::configFactory()->getEditable('neo_search.settings');
+  if ($config->get('panel_align') !== NULL) {
+    return 'The panel alignment setting was already present.';
+  }
+  $config->set('panel_align', 'start')->save();
+  return 'Added the panel alignment setting.';
+}

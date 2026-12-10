@@ -45,8 +45,8 @@ grouped results under a configured anchor element (e.g. `header`).
   picker, where it would only ever render its examples.
 - **Two anchor settings, different resolution — do not conflate them.**
   `panel_anchor` (cards) is `document.querySelector`, a page-level element like
-  `header`. `surround_anchor` (list, only when `surround` is on) is
-  `input.closest()`, because one variation can bind many inputs and a
+  `header`. `surround_anchor` (list, used when `surround` is on or
+  `panel_align` is `end`) is `input.closest()`, because one variation can bind many inputs and a
   document-wide lookup would hand every panel the first match. Both flow through
   `NeoSearchPanel::resolveAnchor()`, which is also what `reposition()` measures.
 - Backends are `#[NeoSearch]` attribute plugins in `Plugin/NeoSearch`
@@ -101,10 +101,17 @@ is access-checked). Building blocks live in the `neo_search.setup` service
 panel anchor `header`, all-results = the search view. Grant `use neo_search`
 to anonymous + authenticated. No markup changes are needed.
 
+**Give one variation's panel its own size, right-aligned** — the panel carries
+`data-neo-search-variation="<id>"`; key theme CSS on it for `width`,
+`--neo-search-max-height`, borders. For a panel wider than the field, set
+*Display → Panel alignment → End*: it measures the wrapper (wrapper selector,
+else the closest form), starts at its bottom edge and opens leftwards from its
+right edge. Ignored while surrounding.
+
 **Make the panel wrap the field ("surround")** — for a `list` panel whose input
 sits inside a styled wrapper (pill, icon, submit button), the default placement
 anchors to the bare `<input>` and comes out narrower and indented. Turn on
-*Display → Surround the input*, set *Surround wrapper selector* to the wrapper
+*Display → Surround the input*, set *Wrapper selector* to the wrapper
 (empty = closest `form`), and the panel matches its box exactly and starts flush
 at its bottom edge, dropping its top border/radius.
 
