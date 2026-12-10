@@ -66,6 +66,16 @@ final class SearchItemData implements RefinableCacheableDependencyInterface {
   public string $initial = '';
 
   /**
+   * Facts about the item for site code and templates to branch on.
+   *
+   * E.g. ['simple' => TRUE] for a product that can go straight into the
+   * cart. Values are scalars; keys are machine names.
+   *
+   * @var array<string, bool|int|float|string>
+   */
+  public array $flags = [];
+
+  /**
    * Render arrays for consumers that allow interactive actions.
    *
    * The quick-search panel never prints these: every row there is a link, and
@@ -155,7 +165,7 @@ final class SearchItemData implements RefinableCacheableDependencyInterface {
    *
    * @return array
    *   image (url, alt, width, height, or NULL), kicker, meta, crumb, badges,
-   *   initial.
+   *   initial, flags.
    */
   public function toProps(): array {
     $image = NULL;
@@ -174,6 +184,7 @@ final class SearchItemData implements RefinableCacheableDependencyInterface {
       'crumb' => array_values($this->crumb),
       'badges' => array_values($this->badges),
       'initial' => $this->initial,
+      'flags' => $this->flags,
     ];
   }
 

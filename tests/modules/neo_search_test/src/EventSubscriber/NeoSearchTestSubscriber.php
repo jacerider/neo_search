@@ -111,9 +111,9 @@ class NeoSearchTestSubscriber implements EventSubscriberInterface {
   /**
    * Fills card data per bundle from the neo_search_test.item_data state.
    *
-   * Keys per bundle: kicker, meta, crumb, badges, image (setImage()
-   * arguments), image_field, parent ([entity type, id], whose label becomes
-   * the meta) and action (markup).
+   * Keys per bundle: kicker, meta, crumb, badges, flags, max_age, image
+   * (setImage() arguments), image_field, parent ([entity type, id], whose
+   * label becomes the meta) and action (markup).
    */
   public function onItemData(NeoSearchItemDataEvent $event): void {
     $state = $this->state;
@@ -127,6 +127,10 @@ class NeoSearchTestSubscriber implements EventSubscriberInterface {
     $data->meta = $config['meta'] ?? $data->meta;
     $data->crumb = $config['crumb'] ?? $data->crumb;
     $data->badges = $config['badges'] ?? $data->badges;
+    $data->flags = $config['flags'] ?? $data->flags;
+    if (isset($config['max_age'])) {
+      $data->mergeCacheMaxAge($config['max_age']);
+    }
     if (isset($config['image'])) {
       $data->setImage(...$config['image']);
     }

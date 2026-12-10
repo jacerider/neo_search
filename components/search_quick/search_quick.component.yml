@@ -219,3 +219,8 @@ props:
                       type: string
                       title: 'Initial'
                       description: 'The fallback tile letter. Defaults to the first letter of the label.'
+                    flags:
+                      # [object, array] because an empty map JSON-encodes to [].
+                      type: [object, array]
+                      title: 'Flags'
+                      description: 'Facts set by the site to branch on, e.g. {simple: true} for a product that can go straight into the cart.'

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\neo_search;
 
+use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Component\Utility\Html;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheBackendInterface;
@@ -72,6 +73,7 @@ class SearchRunner {
     protected SearchResultsUrl $resultsUrl,
     protected PopularSearches $popular,
     protected array $validCacheContexts = [],
+    protected ?TimeInterface $time = NULL,
   ) {}
 
   /**
@@ -147,10 +149,7 @@ class SearchRunner {
         ->addCacheContexts($contexts)
         ->addCacheTags(['neo_search', 'rendered']);
       $envelope = $this->buildPopularEnvelope($settings->id(), $popular, $values, $cacheability);
-      $this->cache->set($cid, [
-        'payload' => $envelope,
-        'cacheability' => $cacheability,
-      ], Cache::PERMANENT, $cacheability->getCacheTags());
+      $this->store($cid, $envelope, $cacheability);
       return new SearchPayload($envelope, $cacheability);
     }
 
@@ -237,12 +236,32 @@ class SearchRunner {
     }
     $envelope = $this->buildEnvelope($settings->id(), $query, $groups, $total, $values, $allResultsUrl, $cacheability, $request->counts ? $shown : NULL);
 
+    $this->store($cid, $envelope, $cacheability);
+
+    return new SearchPayload($envelope, $cacheability);
+  }
+
+  /**
+   * Caches an envelope until its tags invalidate or its max-age runs out.
+   *
+   * Card data can be time-dependent (an Experience turns "Past" at its end),
+   * so a max-age from the results or their card data limits the entry; a
+   * max-age of 0 is not stored at all.
+   */
+  protected function store(string $cid, array $envelope, CacheableMetadata $cacheability): void {
+    $maxAge = $cacheability->getCacheMaxAge();
+    if ($maxAge === 0) {
+      return;
+    }
+    $expire = Cache::PERMANENT;
+    if ($maxAge !== Cache::PERMANENT) {
+      $now = $this->time?->getRequestTime() ?? time();
+      $expire = $now + $maxAge;
+    }
     $this->cache->set($cid, [
       'payload' => $envelope,
       'cacheability' => $cacheability,
-    ], Cache::PERMANENT, $cacheability->getCacheTags());
-
-    return new SearchPayload($envelope, $cacheability);
+    ], $expire, $cacheability->getCacheTags());
   }
 
   /**

@@ -66,6 +66,7 @@ class SearchItemDataField extends FieldPluginBase {
       'image_url' => new TranslatableMarkup('Image URL'),
       'image_alt' => new TranslatableMarkup('Image alt text'),
       'actions' => new TranslatableMarkup('Actions'),
+      'flags' => new TranslatableMarkup('Flags (names of the true ones)'),
     ];
   }
 
@@ -223,6 +224,7 @@ class SearchItemDataField extends FieldPluginBase {
         'crumb', 'badges' => implode((string) $this->options['separator'], $props[$key]),
         'image_url' => $props['image']['url'] ?? '',
         'image_alt' => $props['image']['alt'] ?? '',
+        'flags' => implode(' ', array_keys(array_filter($props['flags']))),
         default => (string) ($props[$key] ?? ''),
       };
       $build = $text === '' ? [] : ['#plain_text' => $text];

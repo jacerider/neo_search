@@ -28,6 +28,7 @@ services:
       - '@neo_search.results_url'
       - '@neo_search.popular'
       - '%cache_contexts%'
+      - '@datetime.time'
 
   neo_search.item_data:
     class: Drupal\neo_search\SearchItemDataResolver

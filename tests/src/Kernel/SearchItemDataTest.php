@@ -266,4 +266,41 @@ class SearchItemDataTest extends KernelTestBase {
     $this->assertStringStartsWith('/', $props['image']['url']);
   }
 
+  /**
+   * Tests that a max-age in the card data limits the cached envelope.
+   *
+   * An Experience turns "Past" at its end; the stored panel response must
+   * not outlive that.
+   */
+  public function testMaxAgeLimitsCachedEnvelope(): void {
+    $this->config('neo_search.settings')->set('item_data', TRUE)->save();
+    // Kernel tests keep cache bins in memory; read the stored entries.
+    $bin = $this->container->get('cache.neo_search');
+    $expires = fn () => array_values(array_map(
+      fn ($entry) => (string) $entry->expire,
+      (fn () => $this->cache)->call($bin),
+    ));
+
+    $this->setItemData(['page' => ['max_age' => 60]]);
+    $payload = $this->container->get('neo_search.runner')->run('neo_search', 'page');
+    $this->assertSame(60, $payload->cacheability->getCacheMaxAge());
+    $now = $this->container->get('datetime.time')->getRequestTime();
+    $this->assertSame([(string) ($now + 60)], $expires());
+
+    // Without a max-age the entry is permanent, as before. Each run starts
+    // as a new request would: empty bin, empty resolver memo.
+    $this->container->get('cache.neo_search')->deleteAll();
+    $this->resolver()->reset();
+    $this->setItemData(['page' => ['kicker' => 'Featured']]);
+    $this->container->get('neo_search.runner')->run('neo_search', 'page');
+    $this->assertSame(['-1'], $expires());
+
+    // A max-age of 0 is not stored at all.
+    $this->container->get('cache.neo_search')->deleteAll();
+    $this->resolver()->reset();
+    $this->setItemData(['page' => ['max_age' => 0]]);
+    $this->container->get('neo_search.runner')->run('neo_search', 'page');
+    $this->assertSame([], $expires());
+  }
+
 }

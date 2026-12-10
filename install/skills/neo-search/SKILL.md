@@ -153,7 +153,13 @@ An exact bundle key beats a wildcard regardless of group order. Other backends
 variation's `item_data` (*Display → Resolve card data*) and set `image_style`,
 then subscribe to `NeoSearchItemDataEvent::EVENT_NAME`
 (`neo_search_item_data`) and fill `$event->data` (`SearchItemData`: `image`,
-`kicker`, `meta`, `crumb`, `badges`, `initial`, `actions`) per bundle. The
+`kicker`, `meta`, `crumb`, `badges`, `initial`, `flags`, `actions`) per
+bundle. `flags` are scalar facts (e.g. `simple` for straight-to-cart
+products) that `toProps()` passes on and the views field renders as the names
+of the true ones. A time-dependent value caps the data's max-age
+(`mergeCacheMaxAge()`); `SearchRunner::store()` turns the merged max-age into
+the bin entry's expire, and skips storing at max-age 0 (it used to store
+everything as permanent). The
 resolver `neo_search.item_data` (`src/SearchItemDataResolver.php`) sets the
 defaults first (bundle label as kicker, label initial), memoizes per entity +
 context (`quick` | `list`) + account, and the runner merges the data's

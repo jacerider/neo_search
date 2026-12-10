@@ -112,6 +112,7 @@ class SearchItemDataViewsFieldTest extends KernelTestBase {
               'badges' => $field('badges', ['key' => 'badges', 'separator' => ' | ']),
               'image_url' => $field('image_url', ['key' => 'image_url']),
               'initial' => $field('initial', ['key' => 'initial']),
+              'flags' => $field('flags', ['key' => 'flags']),
             ],
           ],
         ],
@@ -129,6 +130,7 @@ class SearchItemDataViewsFieldTest extends KernelTestBase {
         'meta' => 'Sat, Mar 14',
         'badges' => ['Past', 'New'],
         'image' => ['public://cover.png', 'Cover', 10, 10],
+        'flags' => ['simple' => TRUE, 'gift' => FALSE, 'new' => TRUE],
       ],
     ]);
 
@@ -139,7 +141,8 @@ class SearchItemDataViewsFieldTest extends KernelTestBase {
       $rows = [];
       foreach ($view->result as $index => $row) {
         $entity = $row->_entity;
-        foreach (['kicker', 'meta', 'badges', 'image_url', 'initial'] as $key) {
+        $keys = ['kicker', 'meta', 'badges', 'image_url', 'initial', 'flags'];
+        foreach ($keys as $key) {
           $rows[$entity->bundle()][$entity->id()][$key] = (string) $view->style_plugin->getField($index, $key);
         }
       }
@@ -151,6 +154,7 @@ class SearchItemDataViewsFieldTest extends KernelTestBase {
       $this->assertSame('From the journal', $values['kicker']);
       $this->assertSame('Sat, Mar 14', $values['meta']);
       $this->assertSame('Past | New', $values['badges']);
+      $this->assertSame('simple new', $values['flags']);
       $this->assertStringEndsWith('/cover.png', $values['image_url']);
     }
     // Items without subscriber data keep the defaults.
@@ -159,6 +163,7 @@ class SearchItemDataViewsFieldTest extends KernelTestBase {
       $this->assertSame('', $values['meta']);
       $this->assertSame('', $values['image_url']);
       $this->assertNotSame('', $values['initial']);
+      $this->assertSame('', $values['flags']);
     }
 
     // Code reads every key at once.
@@ -170,6 +175,7 @@ class SearchItemDataViewsFieldTest extends KernelTestBase {
       'crumb',
       'badges',
       'initial',
+      'flags',
     ], array_keys($data));
   }
 

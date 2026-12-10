@@ -143,10 +143,20 @@ builds it, so the quick search panel and a results view show the same thing.
    `list` (a results view) if a value should differ between them.
    `$data->actions` holds render arrays (an add-to-cart form, say) for
    consumers that allow them; the panel never prints them, since every panel
-   row is a link.
+   row is a link. `$data->flags` holds scalar facts for templates and site
+   code to branch on, such as `['simple' => TRUE]` for a product that can go
+   straight into the cart; it reaches the panel as `data.flags`.
+
+   A value that changes with the clock (a "Past" badge) caps the data's
+   max-age with `$data->mergeCacheMaxAge($secondsUntilItChanges)`. The panel's
+   cache entry then expires at that time; a max-age of 0 is not cached. The
+   page cache ignores max-age, so if the endpoint is page-cached for
+   anonymous users, also invalidate the entity's cache tags when the time
+   comes (from cron, say).
 3. On a Search API view, add **Search: Card data** fields, one per key you
    need (kicker, meta, crumb, badges, initial, image, image URL, image alt
-   text, actions). Each renders one value, so a neo_component view binding can
+   text, actions, flags). The flags key renders the names of the true flags,
+   space-separated. Each renders one value, so a neo_component view binding can
    map it into a prop as a `_view:` column. The image keys take an image
    style; crumb and badges a separator. In code,
    `$view->field[$id]->getItemData($row)` returns the whole `SearchItemData`.
