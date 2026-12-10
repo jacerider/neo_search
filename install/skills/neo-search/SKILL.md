@@ -181,7 +181,9 @@ asserted against `tests/fixtures/panel-*.html`); the panel never prints
 `neo_search_item_data` Views field (`src/Plugin/views/field/SearchItemDataField.php`,
 registered on every `search_api_index_*` table in `neo_search_views_data_alter()`):
 one instance per key, because Alchemist's `_view:` column mapping reads one
-rendered string per field.
+rendered string per field. Besides the data keys it offers `entity_id` (the
+row entity's id), for a template that builds something per entity itself,
+such as an add to cart lazy builder: a column cannot carry a placeholder.
 
 **Real counts, best-match group order, jump chips:** three opt-in variation
 settings, off = byte-identical panel (same fixtures).

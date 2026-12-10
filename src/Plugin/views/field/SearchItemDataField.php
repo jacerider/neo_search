@@ -67,6 +67,7 @@ class SearchItemDataField extends FieldPluginBase {
       'image_alt' => new TranslatableMarkup('Image alt text'),
       'actions' => new TranslatableMarkup('Actions'),
       'flags' => new TranslatableMarkup('Flags (names of the true ones)'),
+      'entity_id' => new TranslatableMarkup('Entity ID'),
     ];
   }
 
@@ -225,6 +226,7 @@ class SearchItemDataField extends FieldPluginBase {
         'image_url' => $props['image']['url'] ?? '',
         'image_alt' => $props['image']['alt'] ?? '',
         'flags' => implode(' ', array_keys(array_filter($props['flags']))),
+        'entity_id' => (string) $this->getRowEntity($values)?->id(),
         default => (string) ($props[$key] ?? ''),
       };
       $build = $text === '' ? [] : ['#plain_text' => $text];

@@ -113,6 +113,7 @@ class SearchItemDataViewsFieldTest extends KernelTestBase {
               'image_url' => $field('image_url', ['key' => 'image_url']),
               'initial' => $field('initial', ['key' => 'initial']),
               'flags' => $field('flags', ['key' => 'flags']),
+              'entity_id' => $field('entity_id', ['key' => 'entity_id']),
             ],
           ],
         ],
@@ -141,7 +142,15 @@ class SearchItemDataViewsFieldTest extends KernelTestBase {
       $rows = [];
       foreach ($view->result as $index => $row) {
         $entity = $row->_entity;
-        $keys = ['kicker', 'meta', 'badges', 'image_url', 'initial', 'flags'];
+        $keys = [
+          'kicker',
+          'meta',
+          'badges',
+          'image_url',
+          'initial',
+          'flags',
+          'entity_id',
+        ];
         foreach ($keys as $key) {
           $rows[$entity->bundle()][$entity->id()][$key] = (string) $view->style_plugin->getField($index, $key);
         }
@@ -150,7 +159,8 @@ class SearchItemDataViewsFieldTest extends KernelTestBase {
     });
 
     $this->assertCount(5, $view->result);
-    foreach ($rows['article'] as $values) {
+    foreach ($rows['article'] as $id => $values) {
+      $this->assertSame((string) $id, $values['entity_id']);
       $this->assertSame('From the journal', $values['kicker']);
       $this->assertSame('Sat, Mar 14', $values['meta']);
       $this->assertSame('Past | New', $values['badges']);

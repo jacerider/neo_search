@@ -158,8 +158,11 @@ builds it, so the quick search panel and a results view show the same thing.
    comes (from cron, say).
 3. On a Search API view, add **Search: Card data** fields, one per key you
    need (kicker, meta, crumb, badges, initial, image, image URL, image alt
-   text, actions, flags). The flags key renders the names of the true flags,
-   space-separated. Each renders one value, so a neo_component view binding can
+   text, actions, flags, entity ID). The flags key renders the names of the
+   true flags, space-separated; entity ID the row entity's id, for a template
+   that builds something per entity itself (an add to cart form's lazy
+   builder, say, which a column cannot carry as a placeholder). Each renders
+   one value, so a neo_component view binding can
    map it into a prop as a `_view:` column. The image keys take an image
    style; crumb and badges a separator. In code,
    `$view->field[$id]->getItemData($row)` returns the whole `SearchItemData`.
