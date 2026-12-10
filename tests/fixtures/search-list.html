@@ -1,0 +1,78 @@
+<section  class="component-spacing-lg neo-section neo-section-y list-search bg-default component-bg" data-component-id="neo_search:search_list" data-neo-swap>
+  <div class="container-content">
+
+    
+          <h2 class="font-heading text-3xl font-black text-default">Search</h2>
+    
+                <form method="get" action="/search" class="mt-6 flex h-14 w-full max-w-3xl items-center gap-4 bg-neutral-100 px-4 focus-within:ring-2 focus-within:ring-primary">
+        
+        <input type="search" name="s" value="foo" class="min-w-0 flex-1 border-0 bg-transparent p-0 text-xl outline-none focus:ring-0 placeholder:text-default/40" placeholder="Search" maxlength="128">
+        <button type="submit" class="cursor-pointer text-secondary transition-colors hover:text-primary" aria-label="Search"></button>
+      </form>
+    
+    <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <span class="text-lg opacity-80" data-neo-swap-announce>
+        5 results      </span>
+              <div class="flex flex-wrap items-center gap-3">
+                      <a href="/search" aria-label="Remove Search: foo" rel="nofollow" class="group flex items-center gap-2 bg-neutral-100 px-3 py-1.5 text-sm text-default transition-colors hover:bg-neutral-200">
+              <span>foo</span>
+              <span class="text-secondary transition-colors group-hover:text-primary"></span>
+            </a>
+                            </div>
+          </div>
+
+          <ol class="mt-10 divide-y divide-neutral-200">
+                  <li class="py-6 first:pt-0">
+                                                                <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-secondary">
+                                <span>Article</span>              </div>
+                                                  <div class="mt-1 font-heading text-xl font-black">
+                <a href="/node/1" class="text-default transition-colors hover:text-primary">foo foo foo foo article one</a>              </div>
+                                  </li>
+                  <li class="py-6 first:pt-0">
+                                                                <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-secondary">
+                                <span>Page</span>              </div>
+                                                  <div class="mt-1 font-heading text-xl font-black">
+                <a href="/node/2" class="text-default transition-colors hover:text-primary">foo foo foo page one</a>              </div>
+                                  </li>
+              </ol>
+    
+        <div class="mt-10 empty:hidden">      <nav class="pager" aria-labelledby="pagination-heading">
+    <h4 class="visually-hidden">Pagination</h4>
+    <ul class="pager__items js-pager__items">
+                                                        <li class="pager__item is-active">
+                                          <a href="?s=foo&amp;page=0" title="Current page" aria-current="page">
+            <span class="visually-hidden">
+              Page
+            </span>1</a>
+        </li>
+              <li class="pager__item">
+                                          <a href="?s=foo&amp;page=1" title="Go to page 2">
+            <span class="visually-hidden">
+              Page
+            </span>2</a>
+        </li>
+              <li class="pager__item">
+                                          <a href="?s=foo&amp;page=2" title="Go to page 3">
+            <span class="visually-hidden">
+              Page
+            </span>3</a>
+        </li>
+                                      <li class="pager__item pager__item--next">
+          <a href="?s=foo&amp;page=1" title="Go to next page" rel="next">
+            <span class="visually-hidden">Next page</span>
+            <span aria-hidden="true">››</span>
+          </a>
+        </li>
+                          <li class="pager__item pager__item--last">
+          <a href="?s=foo&amp;page=2" title="Go to last page">
+            <span class="visually-hidden">Last page</span>
+            <span aria-hidden="true">Last »</span>
+          </a>
+        </li>
+          </ul>
+  </nav>
+
+  </div>
+
+  </div>
+</section>

@@ -20,6 +20,49 @@ props:
       description: 'Optional heading shown above the search input.'
       examples:
         - 'Search'
+    # `groups` must stay declared BEFORE `items`: its neo_search_groups
+    # provider claims the bound view for the grouped overview when the shape
+    # initialises, and the items binding executes that view during its own
+    # init. Props initialise in schema order.
+    groups:
+      type: array
+      title: 'Result groups'
+      description: 'The grouped overview: one section per search group in best-match order, each with its count, a "view all" URL and its top results. Empty unless the bound view has the overview turned on and no group filter is applied.'
+      examples: []
+      items:
+        type: object
+        title: 'Group'
+        properties:
+          id:
+            type: string
+            title: 'Group id'
+          label:
+            type: string
+            title: 'Label'
+          count:
+            type: integer
+            title: 'Match count'
+          exact:
+            type: boolean
+            title: 'Exact count'
+            description: 'FALSE when the count is a floor (show it as "N+").'
+          url:
+            type: string
+            title: 'View all URL'
+            description: 'The current URL with the group filter set to this group and the page reset.'
+          items:
+            type: array
+            title: 'Results'
+            description: 'The top results in this group, same shape as the flat list items.'
+    mode:
+      type: string
+      title: 'Mode'
+      description: 'overview when `groups` is set, list otherwise. Set by neo_search at render time.'
+      enum:
+        - list
+        - overview
+      examples:
+        - list
     items:
       type: array
       title: 'Results'
@@ -65,6 +108,34 @@ props:
             type: string
             title: 'Excerpt'
             description: 'Highlighted snippet; <strong> marks the matched terms.'
+          group:
+            type: string
+            title: 'Search group'
+            description: 'The row''s search group id (bind to the view''s "Search group" field). The grouped overview buckets on it.'
+          kicker:
+            type: string
+            title: 'Kicker'
+            description: 'Card data: small line above the title.'
+          meta:
+            type: string
+            title: 'Meta'
+            description: 'Card data: e.g. a price or a date.'
+          crumb:
+            type: string
+            title: 'Crumb'
+          badges:
+            type: string
+            title: 'Badges'
+          image:
+            type: string
+            title: 'Image URL'
+          image_alt:
+            type: string
+            title: 'Image alt text'
+          initial:
+            type: string
+            title: 'Initial'
+            description: 'Fallback tile letter when there is no image.'
     # The filter/summary props must stay declared AFTER `items`: their
     # providers read the views context that the items binding registers, and
     # props resolve in schema order.

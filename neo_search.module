@@ -5,8 +5,12 @@
  * Provides configurable quick search bound to text inputs.
  */
 
-use Drupal\neo_search\SearchRunner;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Url;
+use Drupal\neo_alchemist\ComponentInterface;
+use Drupal\neo_search\SearchRunner;
+use Drupal\views\Plugin\views\query\QueryPluginBase;
+use Drupal\views\ViewExecutable;
 
 /**
  * Implements hook_page_attachments().
@@ -78,7 +82,48 @@ function neo_search_views_data_alter(array &$data) {
       'help' => t('One key of the result card data (image, kicker, meta, crumb, badges) from neo_search.'),
       'field' => ['id' => 'neo_search_item_data'],
     ];
+    // Not keyed "neo_search_group": that is the group index field's own id,
+    // whose filter this would replace.
+    $data[$table]['neo_search_result_group'] = [
+      'group' => t('Search'),
+      'title' => t('Search group'),
+      'help' => t("The result's search group, from the index's search group processor. A search_list binding maps it into each item's group."),
+      'field' => ['id' => 'neo_search_group'],
+    ];
   }
+}
+
+/**
+ * Implements hook_views_pre_build().
+ *
+ * Switches a claimed search view with overview settings into the grouped
+ * overview when no group filter is applied.
+ */
+function neo_search_views_pre_build(ViewExecutable $view) {
+  \Drupal::service('neo_search.overview')->preBuild($view);
+}
+
+/**
+ * Implements hook_views_query_alter().
+ */
+function neo_search_views_query_alter(ViewExecutable $view, QueryPluginBase $query) {
+  \Drupal::service('neo_search.overview')->queryAlter($view, $query);
+}
+
+/**
+ * Implements hook_views_post_execute().
+ */
+function neo_search_views_post_execute(ViewExecutable $view) {
+  \Drupal::service('neo_search.overview')->postExecute($view);
+}
+
+/**
+ * Implements hook_neo_component_build_alter().
+ *
+ * Places a grouped overview's items into their sections.
+ */
+function neo_search_neo_component_build_alter(array &$build, CacheableMetadata $cacheability, ComponentInterface $component) {
+  \Drupal::service('neo_search.overview')->alterBuild($build, $cacheability, $component);
 }
 
 /**

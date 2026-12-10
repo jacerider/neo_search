@@ -110,8 +110,9 @@ class SearchSetupTest extends KernelTestBase {
     $this->assertSame('s', $options['filters']['search_api_fulltext']['expose']['identifier']);
     $this->assertSame('search_api_index_testidx', $options['filters']['search_api_fulltext']['table']);
 
-    // Type badges are token-driven (bundle info) — no view fields injected.
-    $this->assertSame(['search_api_excerpt'], array_keys($options['fields']));
+    // Type badges are token-driven (bundle info), so no view fields are
+    // injected; the search group field feeds the grouped overview.
+    $this->assertSame(['search_api_excerpt', 'neo_search_result_group'], array_keys($options['fields']));
 
     // The values are config-schema valid and saveable.
     View::create($values)->save();

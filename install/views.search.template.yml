@@ -79,6 +79,29 @@ display:
           delta_reversed: false
           delta_first_last: false
           filter_type: xss
+        neo_search_result_group:
+          id: neo_search_result_group
+          table: 'search_api_index_[INDEX_ID]'
+          field: neo_search_result_group
+          relationship: none
+          group_type: group
+          admin_label: ''
+          plugin_id: neo_search_group
+          label: ''
+          exclude: false
+          element_type: ''
+          element_class: ''
+          element_label_type: ''
+          element_label_class: ''
+          element_label_colon: false
+          element_wrapper_type: ''
+          element_wrapper_class: ''
+          element_default_classes: true
+          empty: ''
+          hide_empty: false
+          empty_zero: false
+          hide_alter_empty: true
+          display: id
       pager:
         type: full
         options:

@@ -29,6 +29,7 @@ class SearchSetup {
     protected EntityFieldManagerInterface $entityFieldManager,
     protected ModuleHandlerInterface $moduleHandler,
     protected ModuleExtensionList $moduleExtensionList,
+    protected SearchGroupMap $groupMap,
   ) {}
 
   /**
@@ -88,6 +89,8 @@ class SearchSetup {
    * @return array
    *   Values for View::create(). Type badges need no view fields — the
    *   binding maps them from bundle info via _entity:bundle_label_page.
+   *   When the index has the search group processor, the view also gets an
+   *   exposed group filter (?type=) and the grouped overview turned on.
    */
   public function buildViewValues($index, string $viewId): array {
     $template = $this->moduleExtensionList->getPath('neo_search') . '/install/views.search.template.yml';
@@ -95,7 +98,65 @@ class SearchSetup {
       '[VIEW_ID]' => $viewId,
       '[INDEX_ID]' => $index->id(),
     ]);
-    return Yaml::decode($yaml);
+    $values = Yaml::decode($yaml);
+    $fieldId = $this->groupMap->getFieldId($index);
+    if ($fieldId !== NULL) {
+      $filters = &$values['display']['default']['display_options']['filters'];
+      $filters[$fieldId] = $this->buildGroupFilter($index->id(), $fieldId);
+      $values['third_party_settings']['neo_search']['overview'] = [
+        'group_filter' => 'type',
+        'group_field' => $fieldId,
+        'cap' => 200,
+        'per_group' => 6,
+      ];
+    }
+    return $values;
+  }
+
+  /**
+   * Builds the exposed search group filter for the search view.
+   *
+   * @param string $indexId
+   *   The search_api index id.
+   * @param string $fieldId
+   *   The index field holding the search group.
+   *
+   * @return array
+   *   The views filter handler config.
+   */
+  protected function buildGroupFilter(string $indexId, string $fieldId): array {
+    return [
+      'id' => $fieldId,
+      'table' => 'search_api_index_' . $indexId,
+      'field' => $fieldId,
+      'relationship' => 'none',
+      'group_type' => 'group',
+      'admin_label' => '',
+      // The group property lists its options, so Search API exposes it as a
+      // select (search_api_options), which also validates ?type= values.
+      'plugin_id' => 'search_api_options',
+      'operator' => 'or',
+      'value' => [],
+      'group' => 1,
+      'exposed' => TRUE,
+      'expose' => [
+        'operator_id' => $fieldId . '_op',
+        'label' => 'Type',
+        'description' => '',
+        'use_operator' => FALSE,
+        'operator' => $fieldId . '_op',
+        'operator_limit_selection' => FALSE,
+        'operator_list' => [],
+        'identifier' => 'type',
+        'required' => FALSE,
+        'remember' => FALSE,
+        'multiple' => FALSE,
+        'remember_roles' => ['authenticated' => 'authenticated'],
+        'reduce' => FALSE,
+      ],
+      'is_grouped' => FALSE,
+      'reduce_duplicates' => FALSE,
+    ];
   }
 
   /**
@@ -153,6 +214,8 @@ class SearchSetup {
       'type' => ['field' => '_entity:bundle_label_page'],
       'icon' => ['field' => '_entity:icon_page'],
       'excerpt' => ['field' => '_view:search_api_excerpt'],
+      // The grouped overview buckets rows on this.
+      'group' => ['field' => '_view:neo_search_result_group'],
     ];
     $props['items']['plugins']['items'] = [
       'views' => [
@@ -169,6 +232,14 @@ class SearchSetup {
           'shape_published' => TRUE,
           'processing_mode' => 'block',
         ],
+      ],
+    ];
+    // Claims the view for the grouped overview; inert unless the view has
+    // the overview turned on (third_party_settings.neo_search.overview).
+    $props['groups']['plugins']['groups'] = [
+      'neo_search_groups' => [
+        'id' => 'neo_search_groups',
+        'settings' => ['context' => 'items'],
       ],
     ];
     $props['search_filter']['plugins']['search_filter'] = [

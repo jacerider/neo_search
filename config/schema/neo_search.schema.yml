@@ -262,3 +262,40 @@ views.field.neo_search_item_data:
     separator:
       type: string
       label: 'Separator'
+
+views.field.neo_search_group:
+  type: views_field
+  label: 'Search group'
+  mapping:
+    display:
+      type: string
+      label: 'Display'
+
+views.view.*.third_party.neo_search:
+  type: mapping
+  label: 'Neo Search'
+  mapping:
+    overview:
+      type: mapping
+      label: 'Grouped overview'
+      mapping:
+        group_filter:
+          type: string
+          label: 'Group filter identifier'
+        group_field:
+          type: string
+          label: 'Group index field'
+        cap:
+          type: integer
+          label: 'Most results fetched'
+        per_group:
+          type: integer
+          label: 'Results per group'
+
+neo_alchemist.neo_component_value.neo_search_groups:
+  type: mapping
+  label: 'Search groups value provider'
+  mapping:
+    context:
+      type: string
+      label: 'Views context'

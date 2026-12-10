@@ -216,6 +216,35 @@ gains `popular` (chip count). Client: `drupalSettings` gets `popular: bool`;
 empty-query envelope without `popular`. The announcer says "N suggestions
 available". Tests: `PopularSearchesTest` (service, runner, controller).
 
+**Grouped results page (search_list overview):** opt-in twice over. The view
+carries `third_party_settings.neo_search.overview` (`group_filter`,
+`group_field`, `cap` 200, `per_group` 6), AND the binding's `groups` prop uses
+the late `neo_search_groups` provider. Its `onShapeInit()` calls
+`neo_search.overview` `claim($viewId)`, which is why `groups` is declared
+**before** `items`: the `views` provider executes the view during its own
+shape init, and props init in schema order. `SearchOverview`
+(`src/SearchOverview.php`) hooks: `views_pre_build` (consumes the claim; with
+settings and an empty group filter, swaps in a `some` pager of `cap` rows and
+sets `get_total_rows`), `views_query_alter` (facets on the group field when
+the server supports `search_api_facets`), `views_post_execute` (buckets rows
+by `resolveRowGroup()`, orders by first position then group weight, builds
+`$view->neo_search_groups` with facet or bucket counts, `exact` FALSE when
+over the cap without facets, view-all URL = current query + group filter -
+`page`), and `hook_neo_component_build_alter` (cuts `#props['items']` by item
+`group` into `#props['groups']`, falls back to row order when items and rows
+line up, sets `mode`, rewrites `summary`, adds `url.query_args`). A component
+without the provider gets `mode: list` and nothing else, so old bindings and
+theme copies lacking `groups` are untouched. The views field for the row's
+group is keyed `neo_search_result_group` (plugin `neo_search_group`): the key
+`neo_search_group` is the index field's own id, and reusing it replaced that
+field's filter. The group filter is `search_api_options` (the property lists
+options), not `search_api_string`. Setup: `buildViewValues()` adds the filter
+and settings when `SearchGroupMap::getFieldId()` finds the field;
+`ensureBinding()` adds the provider and the `group` mapping on creation only.
+Tests: `SearchListOverviewTest` (fixture of the pre-overview list markup in
+`tests/fixtures/search-list.html`, sections, facets past the cap, group
+filter, binding without the provider).
+
 **Restyle or re-lay-out the panel** — do NOT reach for CSS overrides or edit
 `panel.ts`. The theme already owns `<theme>/components/search_quick`: both
 components declare `neo_install: true`, so neo_alchemist copies them into the
@@ -323,6 +352,9 @@ value the user has not just typed.
 - Popular searches and the all-results URL: `src/PopularSearches.php`
   (`neo_search.popular`), `src/PopularSearchList.php`, `src/SearchResultsUrl.php`
   (`neo_search.results_url`)
+- Grouped results page: `src/SearchOverview.php` (`neo_search.overview`),
+  `src/Plugin/ComponentValue/SearchGroupsValue.php`,
+  `src/Plugin/views/field/SearchGroupField.php`
 - Card data: `src/SearchItemData.php`, `src/SearchItemDataResolver.php`
   (`neo_search.item_data`), `src/Plugin/views/field/SearchItemDataField.php`
 - Events: `src/Event/NeoSearchQueryEvent.php`, `src/Event/NeoSearchResultsEvent.php`,

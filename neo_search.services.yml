@@ -48,6 +48,12 @@ services:
     class: Drupal\neo_search\PopularSearches
     arguments: ['@neo_search.settings', '@neo_search.results_url']
 
+  neo_search.overview:
+    class: Drupal\neo_search\SearchOverview
+    arguments: ['@neo_search.group_map']
+    tags:
+      - { name: kernel.reset, method: reset }
+
   neo_search.setup:
     class: Drupal\neo_search\SearchSetup
     arguments:
@@ -55,6 +61,7 @@ services:
       - '@entity_field.manager'
       - '@module_handler'
       - '@extension.list.module'
+      - '@neo_search.group_map'
 
   neo_search.group_map:
     class: Drupal\neo_search\SearchGroupMap

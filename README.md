@@ -216,6 +216,51 @@ focused while empty. Off until the list has a row.
 A theme's own copy of `search_quick` needs the `popular` branch from the
 module's twig to show the chips.
 
+## Grouped results page (overview)
+
+With no group selected, the `search_list` results page can show one section
+per search group, best match first, each with its top few results, a count
+and a "View all" link. Selecting a group (the link, or `?type=pages`) gives
+the normal paged list for that group. It needs [search groups](#search-groups)
+on the index.
+
+Two things turn it on, and both must be present:
+
+- **The view** carries the settings, as
+  `third_party_settings.neo_search.overview` on the search view:
+  - `group_filter`: the identifier of the exposed filter on the group field,
+    e.g. `type`. The overview runs only while it is empty.
+  - `group_field`: the index field holding the group. Empty means the field
+    the search group processor added.
+  - `cap` (default 200): how many results the overview fetches in place of
+    the pager.
+  - `per_group` (default 6): how many results each section shows.
+- **The binding**: the `groups` prop of the `search_list` neo_component uses
+  the *Search groups* value provider (`neo_search_groups`) with the items
+  context, and the items mapping sets `group` from the view's *Search group*
+  field (`_view:neo_search_result_group`). Without the `group` mapping the
+  sections still fill when every row became an item.
+
+`drush neo:search:setup` writes both on a new site when the index has the
+group processor: the view gets the *Search group* field, an exposed `type`
+filter on the group field and the overview settings, and the binding gets the
+provider and the mapping. Existing views and bindings are left alone until
+you add them.
+
+Counts are exact while the matches fit in `cap`. Past it they come from
+facets on the group field when the server supports them (the database and
+Solr backends do); otherwise a count is a floor and shows as "N+". In the
+overview, `summary.total` is the sum of the section counts.
+
+The component gets `groups` (each `{id, label, count, exact, url, items}`)
+and `mode` (`overview` or `list`). Items keep their shape and can also carry
+`group` and the card-data keys (`kicker`, `meta`, `crumb`, `badges`, `image`,
+`image_alt`, `initial`), mapped from *Card data* view fields. A theme copy of
+`search_list` without the `groups` prop keeps rendering the flat list, since
+nothing can claim the view for it; copy the `groups` branch and the `result`
+macro from the module's twig, and declare `groups` **before** `items` in the
+yml (its provider has to claim the view before the items binding runs it).
+
 ## Endpoint
 
 `GET /api/neo/search/{variation}?q={text}` → JSON envelope:

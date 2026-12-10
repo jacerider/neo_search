@@ -25,7 +25,15 @@
     declared in libraryOverrides): the mini-form submit, chips and pager links
     update the results in place with history support; JS-off falls back to
     normal navigation.
+  - `groups` is set only in the grouped overview (`mode` "overview"): the
+    bound view ran with no group filter, so the results come as sections in
+    best-match order, each with its count (`exact` FALSE means "at least") and
+    a "view all" URL that applies the group filter. Each section's `items` have
+    the same shape as the flat list's. Without `groups` the flat list renders
+    exactly as it always has. The section rows go through the `result` macro
+    below; the flat list keeps its markup inline.
 #}
+{% import _self as ui %}
 {% set classes = ['list-search', 'bg-default', 'component-bg'] %}
 <section {{ attributes.addClass(classes) }} data-neo-uuid="{{ neoUuid }}" data-neo-swap>
   <div class="container-content">
@@ -70,7 +78,26 @@
       {% endif %}
     </div>
 
-    {% if items %}
+    {% if groups %}
+      <div class="mt-10 space-y-14">
+        {% for group in groups %}
+          <section aria-label="{{ group.label }}">
+            <div class="flex items-baseline justify-between gap-4 border-b border-neutral-200 pb-3">
+              <h3 class="font-heading text-2xl font-black text-default">{{ group.label }}</h3>
+              <span class="text-sm text-secondary">{{ group.count }}{{ group.exact ? '' : '+' }}</span>
+            </div>
+            <ol class="mt-2 divide-y divide-neutral-200">
+              {% for item in group.items %}
+                {{ ui.result(item) }}
+              {% endfor %}
+            </ol>
+            {% if group.url and group.count > group.items|length %}
+              <a href="{{ group.url }}" class="mt-4 inline-block text-sm font-semibold text-primary underline">{{ 'View all @count'|t({'@count': group.count ~ (group.exact ? '' : '+')}) }}</a>
+            {% endif %}
+          </section>
+        {% endfor %}
+      </div>
+    {% elseif items %}
       <ol class="mt-10 divide-y divide-neutral-200">
         {% for item in items %}
           <li class="py-6 first:pt-0">
@@ -109,3 +136,37 @@
 
   </div>
 </section>
+{# One overview row: the flat list's badge/title/excerpt, plus the card data
+   (thumbnail or initial tile, kicker, meta, badges) when the binding maps it. #}
+{% macro result(item) %}
+  {% set href = item.link.uri ? neo_uri(item.link.uri, item.link.options) : null %}
+  {% set has_card = item.image or item.initial %}
+  <li class="py-6 first:pt-0{{ has_card ? ' flex gap-5' : '' }}">
+    {% if item.image %}
+      <img src="{{ item.image }}" alt="{{ item.image_alt }}" loading="lazy" class="size-20 shrink-0 object-cover">
+    {% elseif item.initial %}
+      <span class="flex size-20 shrink-0 items-center justify-center bg-neutral-100 font-heading text-3xl font-black text-secondary" aria-hidden="true">{{ item.initial }}</span>
+    {% endif %}
+    <div class="min-w-0">
+      {% set type_text = item.kicker ?: item.type|striptags|trim %}
+      {% if type_text or item.icon %}
+        <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-secondary">
+          {% if item.icon %}{{ icon(item.icon) }}{% endif %}
+          {% if type_text %}<span>{{ {'Markets': 'Market'|t, 'Services': 'Service'|t}[type_text]|default(type_text) }}</span>{% endif %}
+          {% if item.badges %}<span class="bg-neutral-100 px-1.5 py-0.5 normal-case tracking-normal">{{ item.badges }}</span>{% endif %}
+        </div>
+      {% endif %}
+      {% if item.title %}
+        <div class="mt-1 font-heading text-xl font-black">
+          {% if href %}<a href="{{ href }}" class="text-default transition-colors hover:text-primary">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}
+        </div>
+      {% endif %}
+      {% if item.meta %}
+        <div class="mt-1 text-sm text-secondary">{{ item.meta }}</div>
+      {% endif %}
+      {% if item.excerpt %}
+        <p class="mt-2 max-w-3xl text-base text-default/70 [&_strong]:font-semibold [&_strong]:text-default">{{ item.excerpt }}</p>
+      {% endif %}
+    </div>
+  </li>
+{% endmacro %}
