@@ -33,7 +33,7 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
  * Orchestrates quick search requests.
  *
  * Flow: resolve variation → normalize → length gate → cache lookup → flood →
- * query event → plugin → group → results event → render enrichment →
+ * query event → plugin → count → group → results event → render enrichment →
  * envelope → cache store.
  */
 class SearchRunner {
@@ -148,6 +148,9 @@ class SearchRunner {
       limit: max(1, (int) $values['limit']),
       langcode: $langcode,
       account: $this->currentUser->getAccount(),
+      counts: !empty($values['counts']),
+      countFetch: max(0, (int) ($values['count_fetch'] ?? 0)),
+      groupBy: (string) ($values['group_by'] ?? 'none'),
     );
 
     $queryEvent = new NeoSearchQueryEvent($request, $values);
@@ -163,7 +166,8 @@ class SearchRunner {
       $results = $plugin->search($request);
     }
 
-    $groups = $this->groupResults($results, $values);
+    $keyCounts = $request->counts ? $this->countResults($results, $request) : NULL;
+    $groups = $this->groupResults($results, $values, $keyCounts);
     $results->setGroups($groups);
 
     $resultsEvent = new NeoSearchResultsEvent($request, $results, $values);
@@ -190,13 +194,25 @@ class SearchRunner {
     }
 
     $groups = $results->getGroups();
-    $total = 0;
+    $shown = 0;
     foreach ($groups as $group) {
-      $total += count($group['items']);
+      $shown += count($group['items']);
     }
+    // With counts on, the total is the backend's full match count, never
+    // fewer than are shown; without, it stays the number shown.
+    $total = $request->counts ? max($shown, (int) $results->getTotal()) : $shown;
 
-    $allResultsUrl = $this->buildAllResultsUrl($values, $request, $cacheability);
-    $envelope = $this->buildEnvelope($settings->id(), $query, $groups, $total, $values, $allResultsUrl, $cacheability);
+    $urlTemplate = $this->buildResultsUrlTemplate($values, $cacheability);
+    $allResultsUrl = $urlTemplate === NULL ? NULL : $this->fillResultsUrl($urlTemplate, $request);
+    if (!empty($values['jump_links']) && $urlTemplate !== NULL && str_contains($urlTemplate, '[group]')) {
+      foreach ($groups as &$group) {
+        if ((string) $group['label'] !== '') {
+          $group['url'] = $this->fillResultsUrl($urlTemplate, $request, (string) $group['id']);
+        }
+      }
+      unset($group);
+    }
+    $envelope = $this->buildEnvelope($settings->id(), $query, $groups, $total, $values, $allResultsUrl, $cacheability, $request->counts ? $shown : NULL);
 
     $this->cache->set($cid, [
       'payload' => $envelope,
@@ -244,12 +260,66 @@ class SearchRunner {
   }
 
   /**
+   * Counts the fetched results per group key, then keeps the best of them.
+   *
+   * The plugin's own per-group counts (a facet) win when it reported them;
+   * otherwise every fetched item counts toward its group key, which is why a
+   * plugin that cannot count fetches up to the request's count fetch. Either
+   * way only the request's limit of items goes on to be grouped and shown, so
+   * counting never changes which results the panel shows.
+   *
+   * @return int[]
+   *   Match counts keyed by group key.
+   */
+  protected function countResults(SearchResultSet $results, SearchRequest $request): array {
+    $items = array_values($results->getItems());
+    usort($items, fn (SearchResultItem $a, SearchResultItem $b) => $a->weight <=> $b->weight);
+    $counts = $results->getGroupCounts();
+    if ($counts === NULL) {
+      $counts = [];
+      foreach ($items as $item) {
+        $key = $this->getSourceKey($item, $request->groupBy);
+        $counts[$key] = ($counts[$key] ?? 0) + 1;
+      }
+    }
+    if ($results->getTotal() === NULL) {
+      $results->setTotal(count($items));
+    }
+    if (count($items) > $request->limit) {
+      $results->setItems(array_slice($items, 0, $request->limit));
+    }
+    return $counts;
+  }
+
+  /**
+   * Gets the key an item groups under for a grouping mode.
+   */
+  protected function getSourceKey(SearchResultItem $item, string $groupBy): string {
+    return $item->groupId ?? match ($groupBy) {
+      'bundle' => $item->bundle ?? $item->entityTypeId ?? 'other',
+      'entity_type' => $item->entityTypeId ?? 'other',
+      'search_group' => $item->searchGroup ?? 'other',
+      default => '',
+    };
+  }
+
+  /**
    * Groups the result set per settings, applying the group overrides table.
    *
+   * @param \Drupal\neo_search\SearchResultSet $results
+   *   The results.
+   * @param array $values
+   *   The variation settings.
+   * @param int[]|null $keyCounts
+   *   Match counts keyed by group key, when the variation shows counts. Each
+   *   group then gets a `count`: the counts of every key it collects, and
+   *   never fewer than the items it holds before the per-group limit.
+   *
    * @return array
-   *   Groups: ['id', 'label', 'weight', 'items' => SearchResultItem[]].
+   *   Groups: ['id', 'label', 'weight', 'items' => SearchResultItem[]], plus
+   *   'count' when counting.
    */
-  protected function groupResults(SearchResultSet $results, array $values): array {
+  protected function groupResults(SearchResultSet $results, array $values, ?array $keyCounts = NULL): array {
     $items = array_values($results->getItems());
     usort($items, fn (SearchResultItem $a, SearchResultItem $b) => $a->weight <=> $b->weight);
 
@@ -257,21 +327,26 @@ class SearchRunner {
     $groupBy = $values['group_by'] ?? 'none';
     $sourceKeys = [];
     foreach ($items as $index => $item) {
-      $sourceKeys[$index] = $item->groupId ?? match ($groupBy) {
-        'bundle' => $item->bundle ?? $item->entityTypeId ?? 'other',
-        'entity_type' => $item->entityTypeId ?? 'other',
-        'search_group' => $item->searchGroup ?? 'other',
-        default => '',
-      };
+      $sourceKeys[$index] = $this->getSourceKey($item, $groupBy);
     }
 
     // Configured override groups claim their mapped source keys.
     $groups = [];
     $claimed = [];
+    $claimedKeys = [];
     $overrides = $values['groups'] ?? [];
     usort($overrides, fn (array $a, array $b) => ($a['weight'] ?? 0) <=> ($b['weight'] ?? 0));
     foreach ($overrides as $override) {
       $map = $override['map'] ?? [];
+      // Counted per key, the same way items are claimed: the first override
+      // to map a key takes it.
+      $count = 0;
+      foreach (array_unique(array_merge($map, [$override['id']])) as $key) {
+        if (!isset($claimedKeys[$key])) {
+          $claimedKeys[$key] = TRUE;
+          $count += $keyCounts[$key] ?? 0;
+        }
+      }
       $matched = [];
       foreach ($items as $index => $item) {
         if (isset($claimed[$index])) {
@@ -291,6 +366,7 @@ class SearchRunner {
           'label' => (string) $override['label'],
           'weight' => (int) ($override['weight'] ?? 0),
           'items' => $matched,
+          'count' => $count,
         ];
       }
     }
@@ -311,6 +387,7 @@ class SearchRunner {
             'label' => isset($definitions[$key]) ? (string) $definitions[$key]['label'] : $this->deriveGroupLabel($key, $item, $groupBy),
             'weight' => count($overrides) + count($auto),
             'items' => [],
+            'count' => $keyCounts[$key] ?? 0,
           ];
         }
         $auto[$key]['items'][] = $item;
@@ -324,12 +401,26 @@ class SearchRunner {
       }
     }
 
+    // Best match: the group holding the best-scoring item comes first. Items
+    // are already in score order, so a group's first item is its best, and the
+    // sort is stable, so the configured order above breaks ties.
+    if (($values['group_order'] ?? 'default') === 'best_match') {
+      usort($groups, fn (array $a, array $b) => reset($a['items'])->weight <=> reset($b['items'])->weight);
+    }
+
     $limit = (int) ($values['group_limit'] ?? 0);
-    if ($limit > 0) {
-      foreach ($groups as &$group) {
+    foreach ($groups as &$group) {
+      if ($keyCounts === NULL) {
+        unset($group['count']);
+      }
+      else {
+        $group['count'] = max($group['count'], count($group['items']));
+      }
+      if ($limit > 0) {
         $group['items'] = array_slice($group['items'], 0, $limit);
       }
     }
+    unset($group);
 
     return $groups;
   }
@@ -429,12 +520,15 @@ class SearchRunner {
   }
 
   /**
-   * Builds the all-results URL, if configured.
+   * Builds the all-results URL template, if configured.
+   *
+   * The template carries the `[query]` token, and `[group]` when a custom URL
+   * names one. See ::fillResultsUrl().
    */
-  protected function buildAllResultsUrl(array $values, SearchRequest $request, CacheableMetadata $cacheability): ?string {
+  protected function buildResultsUrlTemplate(array $values, CacheableMetadata $cacheability): ?string {
     $type = $values['all_results_type'] ?? 'none';
     if ($type === 'url' && !empty($values['all_results_url'])) {
-      return str_replace('[query]', rawurlencode($request->rawQuery), $values['all_results_url']);
+      return (string) $values['all_results_url'];
     }
     if ($type === 'view' && !empty($values['all_results_view']) && str_contains($values['all_results_view'], ':')) {
       [$viewId, $displayId] = explode(':', $values['all_results_view'], 2);
@@ -462,9 +556,36 @@ class SearchRunner {
       if (!$identifier) {
         return NULL;
       }
-      return '/' . ltrim($path, '/') . '?' . rawurlencode($identifier) . '=' . rawurlencode($request->rawQuery);
+      return '/' . ltrim($path, '/') . '?' . rawurlencode($identifier) . '=[query]';
     }
     return NULL;
+  }
+
+  /**
+   * Fills the all-results URL template for the query and, optionally, a group.
+   *
+   * Without a group, every query parameter that carries the `[group]` token is
+   * dropped, so the all-results link does not send an empty filter value.
+   */
+  protected function fillResultsUrl(string $template, SearchRequest $request, ?string $groupId = NULL): string {
+    if ($groupId === NULL && str_contains($template, '[group]')) {
+      $fragment = '';
+      if (($hash = strpos($template, '#')) !== FALSE) {
+        $fragment = substr($template, $hash);
+        $template = substr($template, 0, $hash);
+      }
+      $parts = explode('?', $template, 2);
+      $params = isset($parts[1]) ? array_filter(
+        explode('&', $parts[1]),
+        fn (string $param): bool => $param !== '' && !str_contains($param, '[group]'),
+      ) : [];
+      $template = str_replace('[group]', '', $parts[0]) . ($params ? '?' . implode('&', $params) : '') . $fragment;
+    }
+    return str_replace(
+      ['[query]', '[group]'],
+      [rawurlencode($request->rawQuery), rawurlencode((string) $groupId)],
+      $template,
+    );
   }
 
   /**
@@ -474,17 +595,26 @@ class SearchRunner {
    * it and re-indexes the [role=option] elements, so the per-item data does not
    * need to be on the wire as well. What stays is what the JS itself reads —
    * the aria-live announcer needs the count and the empty message.
+   *
+   * With counts on, `total` is the backend's full match count and `shown` the
+   * number of items in the panel. Without, `total` is the number shown and
+   * there is no `shown`.
    */
-  protected function buildEnvelope(string $settingsId, string $query, array $groups, int $total, array $values, ?string $allResultsUrl, CacheableMetadata $cacheability): array {
-    $empty = $total === 0;
+  protected function buildEnvelope(string $settingsId, string $query, array $groups, int $total, array $values, ?string $allResultsUrl, CacheableMetadata $cacheability, ?int $shown = NULL): array {
+    $empty = ($shown ?? $total) === 0;
     $emptyMessage = $empty ? (string) $values['empty_message'] : NULL;
-    return [
+    $envelope = [
       'query' => $query,
       'variation' => $settingsId,
       'total' => $total,
+    ];
+    if ($shown !== NULL) {
+      $envelope['shown'] = $shown;
+    }
+    return $envelope + [
       'empty' => $empty,
       'emptyMessage' => $emptyMessage,
-      'html' => $this->renderPanel($query, $groups, $total, $values, $allResultsUrl, $emptyMessage, $cacheability),
+      'html' => $this->renderPanel($query, $groups, $total, $shown ?? $total, $values, $allResultsUrl, $emptyMessage, $cacheability),
     ];
   }
 
@@ -498,27 +628,32 @@ class SearchRunner {
    * are request data its value providers can know nothing about. A plain
    * component renders the SDC directly, the zero-configuration default.
    */
-  protected function renderPanel(string $query, array $groups, int $total, array $values, ?string $allResultsUrl, ?string $emptyMessage, CacheableMetadata $cacheability): string {
+  protected function renderPanel(string $query, array $groups, int $total, int $shown, array $values, ?string $allResultsUrl, ?string $emptyMessage, CacheableMetadata $cacheability): string {
     $groupProps = [];
     foreach ($groups as $group) {
       $groupProps[] = [
         'id' => (string) $group['id'],
         'label' => (string) $group['label'],
+        'count' => isset($group['count']) ? (int) $group['count'] : NULL,
+        'url' => isset($group['url']) ? (string) $group['url'] : NULL,
         'items' => array_map(fn (SearchResultItem $item) => $item->toProps(), array_values($group['items'])),
       ];
     }
     $showAll = $allResultsUrl && $total >= (int) ($values['all_results_min'] ?? 0);
+    $jumpLabel = trim((string) ($values['jump_label'] ?? ''));
     $props = [
       'display' => (string) ($values['display'] ?? 'list'),
       'columns' => (int) ($values['columns'] ?? 3),
       'query' => $query,
       'total' => $total,
-      'empty' => $total === 0,
+      'shown' => $shown,
+      'empty' => $shown === 0,
       'groups' => $groupProps,
       'all_results_url' => $showAll ? $allResultsUrl : NULL,
-      'all_results_label' => (string) ($values['all_results_label'] ?? ''),
-      'results_label' => $total > 0 ? str_replace('[query]', $query, (string) $values['results_label']) : NULL,
+      'all_results_label' => str_replace('[total]', (string) $total, (string) ($values['all_results_label'] ?? '')),
+      'results_label' => $shown > 0 ? str_replace('[query]', $query, (string) $values['results_label']) : NULL,
       'empty_message' => $emptyMessage,
+      'jump_label' => !empty($values['jump_links']) && $jumpLabel !== '' ? $jumpLabel : NULL,
     ];
 
     $entity = $this->resolveComponentEntity($values, $cacheability);

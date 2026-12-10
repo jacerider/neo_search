@@ -251,7 +251,27 @@ class SearchApiSearch extends NeoSearchPluginBase implements ContainerFactoryPlu
     if ($bundles && ($bundleField = $this->findBundleField($index))) {
       $query->addCondition($bundleField, $bundles, 'IN');
     }
-    $query->range(0, $request->limit);
+    // The index's search groups, when its processor is on. The group is
+    // resolved through the same processor the index used, so it matches the
+    // indexed value without relying on the backend returning stored fields.
+    $groupProcessor = $this->groupMap->getProcessor($index);
+
+    // Per-group counts come from a facet on the search group field when the
+    // server can facet. Otherwise fetch more than are shown and let the
+    // runner count the fetched items per group.
+    $facetField = $request->counts ? $this->getCountFacetField($index, $request) : NULL;
+    if ($facetField) {
+      $query->setOption('search_api_facets', [
+        $facetField => [
+          'field' => $facetField,
+          'limit' => 0,
+          'operator' => 'and',
+          'min_count' => 1,
+          'missing' => FALSE,
+        ],
+      ]);
+    }
+    $query->range(0, $facetField ? $request->limit : $request->fetchLimit());
     $query->addTag('neo_search');
     $query->addTag('neo_search_' . $request->variationId);
     $query->setOption('neo_search_match_mode', $this->configuration['match_mode']);
@@ -270,10 +290,13 @@ class SearchApiSearch extends NeoSearchPluginBase implements ContainerFactoryPlu
     ]);
     $listTags = [];
 
-    // The index's search groups, when its processor is on. The group is
-    // resolved through the same processor the index used, so it matches the
-    // indexed value without relying on the backend returning stored fields.
-    $groupProcessor = $this->groupMap->getProcessor($index);
+    if ($request->counts) {
+      $results->setTotal((int) $resultSet->getResultCount());
+      if ($facetField) {
+        $results->setGroupCounts($this->readFacetCounts($resultSet, $facetField));
+      }
+    }
+
     if ($groupProcessor) {
       $results->setGroupDefinitions(array_map(
         fn (array $group) => array_diff_key($group, ['keys' => TRUE]),
@@ -331,6 +354,65 @@ class SearchApiSearch extends NeoSearchPluginBase implements ContainerFactoryPlu
     $results->addCacheTags(array_keys($listTags));
 
     return $results;
+  }
+
+  /**
+   * Gets the field to facet on for per-group counts, if there is one.
+   *
+   * Only search groups are counted this way: they are an indexed field, while
+   * bundle and entity type grouping can be remapped by the overrides table in
+   * ways a facet on one field cannot follow.
+   *
+   * @param \Drupal\search_api\IndexInterface $index
+   *   The index.
+   * @param \Drupal\neo_search\SearchRequest $request
+   *   The request.
+   */
+  protected function getCountFacetField($index, SearchRequest $request): ?string {
+    if ($request->groupBy !== 'search_group') {
+      return NULL;
+    }
+    $fieldId = $this->groupMap->getFieldId($index);
+    if (!$fieldId) {
+      return NULL;
+    }
+    try {
+      $server = $index->getServerInstance();
+      return $server && $server->supportsFeature('search_api_facets') ? $fieldId : NULL;
+    }
+    catch (\Exception) {
+      return NULL;
+    }
+  }
+
+  /**
+   * Reads facet counts off a result set, keyed by the facet value.
+   *
+   * Search API facet filters are quoted values ("dine"), or "!" for items
+   * without one, which are skipped.
+   *
+   * @param \Drupal\search_api\Query\ResultSetInterface $resultSet
+   *   The result set.
+   * @param string $fieldId
+   *   The faceted field.
+   *
+   * @return int[]|null
+   *   Counts keyed by value, or NULL when the backend returned no facet.
+   */
+  protected function readFacetCounts($resultSet, string $fieldId): ?array {
+    $facets = $resultSet->getExtraData('search_api_facets', []);
+    if (!isset($facets[$fieldId]) || !is_array($facets[$fieldId])) {
+      return NULL;
+    }
+    $counts = [];
+    foreach ($facets[$fieldId] as $row) {
+      $filter = (string) ($row['filter'] ?? '');
+      if (strlen($filter) < 2 || $filter[0] !== '"') {
+        continue;
+      }
+      $counts[substr($filter, 1, -1)] = (int) ($row['count'] ?? 0);
+    }
+    return $counts;
   }
 
   /**

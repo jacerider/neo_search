@@ -27,7 +27,9 @@ grouped results under a configured anchor element (e.g. `header`).
 - **The panel markup is Twig, not JS.** `SearchRunner::renderPanel()` renders
   the variation's `search_quick` SDC and puts the HTML in the envelope's `html`
   key; the client injects it verbatim. The envelope carries no per-item data —
-  `{query, variation, total, empty, emptyMessage, html}` only. Default component
+  `{query, variation, total, empty, emptyMessage, html}` only, plus `shown`
+  when the variation's `counts` is on (then `total` is the backend's full
+  match count, and `empty` follows `shown`). Default component
   `neo_search:search_quick` (`components/search_quick/`); a theme copy is
   selected per variation in **Display → Panel component**, and a missing id
   falls back to the default with a logged warning.
@@ -167,6 +169,33 @@ asserted against `tests/fixtures/panel-*.html`); the panel never prints
 registered on every `search_api_index_*` table in `neo_search_views_data_alter()`):
 one instance per key, because Alchemist's `_view:` column mapping reads one
 rendered string per field.
+
+**Real counts, best-match group order, jump chips:** three opt-in variation
+settings, off = byte-identical panel (same fixtures).
+- `counts` + `count_fetch`: the request carries `counts`, `countFetch` and
+  `groupBy`. `SearchApiSearch` facets on the search group field when
+  `group_by` is `search_group` and the server `supportsFeature('search_api_facets')`
+  (fetching only `limit`); otherwise it fetches `$request->fetchLimit()`. It
+  always reports `setTotal(getResultCount())`. `SearchRunner::countResults()`
+  takes the plugin's `getGroupCounts()` or buckets every fetched item by its
+  group key, then trims the set to `limit`, so counting never changes which
+  results show. `groupResults()` gives each group `count` = the counts of the
+  keys it claims (first override to map a key takes it), never fewer than its
+  items. Subscribers see `count` on groups and `getTotal()` in the results
+  event; adjust them if you inject.
+- `group_order: best_match`: stable sort of the assembled groups by their
+  first item's weight, so the configured order breaks ties. Applies to
+  override groups too.
+- `jump_links`: needs `all_results_type: url` with a `[group]` token in
+  `all_results_url`, and a non-empty group label. Each group gets `url`;
+  `fillResultsUrl()` drops every `[group]` parameter from the all-results
+  link. `search_quick` renders the chips as `role="option"` links before the
+  results under `jump_label`. `all_results_label` takes `[total]`.
+- Tests: `SearchRunnerTest` (test backend, counts from the plugin and from
+  fetched items) and `SearchApiCountsTest` (database index, facet path and
+  the over-fetch fallback with facets removed through
+  `search_api.determining_server_features`, each count checked against a
+  direct query).
 
 **Restyle or re-lay-out the panel** — do NOT reach for CSS overrides or edit
 `panel.ts`. The theme already owns `<theme>/components/search_quick`: both

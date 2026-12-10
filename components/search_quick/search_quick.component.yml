@@ -40,7 +40,12 @@ props:
     total:
       type: integer
       title: 'Result count'
-      description: 'Total results across all groups, after per-group limits.'
+      description: 'With the variation''s "Show real counts" on, the backend''s full match count. Otherwise the results shown, across all groups, after per-group limits.'
+      examples: [3]
+    shown:
+      type: integer
+      title: 'Results shown'
+      description: 'The results in this panel, across all groups, after per-group limits. Equal to total unless counts are on.'
       examples: [3]
     empty:
       type: boolean
@@ -65,8 +70,13 @@ props:
     all_results_label:
       type: string
       title: 'All results label'
-      description: 'Configured link text for the all-results link.'
+      description: 'Configured link text for the all-results link, with [total] already substituted.'
       examples: ['View all results']
+    jump_label:
+      type: [string, 'null']
+      title: 'Jump label'
+      description: 'Label for the row of jump chips. NULL when the variation''s jump links are off or the label is empty.'
+      examples: ['Jump to']
     groups:
       type: array
       title: 'Result groups'
@@ -90,6 +100,14 @@ props:
             type: string
             title: 'Group label'
             description: 'Human label. Empty string when grouping is off.'
+          count:
+            type: [integer, 'null']
+            title: 'Group count'
+            description: 'Matches in this group before the per-group limit. NULL unless the variation shows counts.'
+          url:
+            type: [string, 'null']
+            title: 'Jump URL'
+            description: 'The all-results URL filtered to this group, from the [group] token. NULL unless the variation shows jump links. A group with a URL gets a jump chip.'
           items:
             type: array
             title: 'Results'

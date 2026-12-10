@@ -4,6 +4,9 @@ plugin_settings: {}
 limit: 12
 group_by: none
 group_limit: 5
+group_order: default
+counts: false
+count_fetch: 100
 groups: []
 groups_other: visible
 display: list
@@ -25,9 +28,11 @@ all_results_type: none
 all_results_url: ''
 all_results_view: ''
 all_results_min: 0
+jump_links: false
 empty_message: 'No results found.'
 results_label: 'Showing results for "[query]"'
 all_results_label: 'View all results'
+jump_label: 'Jump to'
 flood_enabled: true
 flood_threshold: 60
 flood_window: 60

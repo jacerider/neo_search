@@ -234,6 +234,38 @@ class SearchSettings extends SettingsBase {
       '#default_value' => $this->getValue('group_limit'),
     ];
 
+    $form['results']['group_order'] = [
+      '#type' => 'radios',
+      '#title' => $this->t('Group order'),
+      '#options' => [
+        'default' => $this->t('Configured: override groups by weight, then the rest'),
+        'best_match' => $this->t('Best match: the group holding the best-scoring result first'),
+      ],
+      'best_match' => [
+        '#description' => $this->t('The configured order only breaks ties.'),
+      ],
+      '#default_value' => $this->getValue('group_order'),
+    ];
+    $form['results']['counts'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Show real counts'),
+      '#description' => $this->t("Report the backend's full match count as the total, and give each group its number of matches before the per-group limit. Grouping by search group on a server that can facet counts with a facet; otherwise the results are over-fetched and counted."),
+      '#default_value' => $this->getValue('counts'),
+    ];
+    $form['results']['count_fetch'] = [
+      '#type' => 'number',
+      '#title' => $this->t('Results fetched for counting'),
+      '#description' => $this->t('When counts cannot come from a facet, fetch this many results and count them per group. Counts are exact while the matches stay under it. Only the maximum results above are shown.'),
+      '#min' => 0,
+      '#max' => 1000,
+      '#default_value' => $this->getValue('count_fetch'),
+      '#states' => [
+        'visible' => [
+          ':input[name="' . $selector . '[counts]"]' => ['checked' => TRUE],
+        ],
+      ],
+    ];
+
     $form['results']['groups'] = $this->buildGroupsTable($parents);
     $form['results']['groups_other'] = [
       '#type' => 'select',
@@ -412,8 +444,19 @@ class SearchSettings extends SettingsBase {
     $form['all_results']['all_results_url'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Custom URL'),
-      '#description' => $this->t('Use <code>[query]</code> for the search text. Example: <code>/search?s=[query]</code>'),
+      '#description' => $this->t('Use <code>[query]</code> for the search text, and <code>[group]</code> for a group id to give each group a jump link. The all-results link drops any parameter holding <code>[group]</code>. Example: <code>/search?s=[query]&amp;type=[group]</code>'),
       '#default_value' => $this->getValue('all_results_url'),
+      '#states' => [
+        'visible' => [
+          ':input[name="' . $selector . '[all_results_type]"]' => ['value' => 'url'],
+        ],
+      ],
+    ];
+    $form['all_results']['jump_links'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Jump links'),
+      '#description' => $this->t('Show a row of chips above the results, one per group, linking to the custom URL with <code>[group]</code> filled in. Needs a custom URL with the <code>[group]</code> token, and grouping on.'),
+      '#default_value' => $this->getValue('jump_links'),
       '#states' => [
         'visible' => [
           ':input[name="' . $selector . '[all_results_type]"]' => ['value' => 'url'],
@@ -454,7 +497,14 @@ class SearchSettings extends SettingsBase {
     $form['texts']['all_results_label'] = [
       '#type' => 'textfield',
       '#title' => $this->t('All results label'),
+      '#description' => $this->t('Use <code>[total]</code> for the result count, which is the full match count when counts are on.'),
       '#default_value' => $this->getValue('all_results_label'),
+    ];
+    $form['texts']['jump_label'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Jump links label'),
+      '#description' => $this->t('Shown before the jump chips. Leave empty to hide.'),
+      '#default_value' => $this->getValue('jump_label'),
     ];
 
     return $form;

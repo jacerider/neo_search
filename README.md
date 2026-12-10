@@ -155,6 +155,42 @@ In code, `neo_search.item_data` (`SearchItemDataResolver`) has `resolve($entity,
 $context)`, memoized per request, and `prepareImage($data, $style,
 $cacheability)`.
 
+## Counts, group order and jump links
+
+Three variation settings for a grouped panel, all off by default. With all
+three off the panel renders exactly as before.
+
+- **Results → Show real counts** (`counts`). The panel's `total` becomes the
+  backend's full match count, and each group gets a `count`: its matches
+  before the per-group limit. The envelope gains `shown`, the number of
+  results in the panel; `total` no longer equals it.
+  - Grouped by search group, on a server that can facet (Solr, the database
+    backend), the counts come from a facet on the search group field, and
+    only the maximum results are fetched.
+  - Otherwise the backend fetches **Results fetched for counting**
+    (`count_fetch`, default 100) and the runner counts those per group, then
+    keeps the best *Maximum results* of them. Counts are exact while the
+    matches stay under the fetch.
+  - An override group counts every key it maps. A backend of your own can
+    report counts with `SearchResultSet::setTotal()` and `setGroupCounts()`
+    when `$request->counts` is set, and fetch `$request->fetchLimit()`
+    otherwise.
+- **Results → Group order → Best match** (`group_order: best_match`). The group
+  holding the best-scoring result comes first, whether it is an override
+  group or an automatic one. The configured order only breaks ties.
+- **All results link → Jump links** (`jump_links`). Give the custom URL a
+  `[group]` token, e.g. `/search?s=[query]&type=[group]`, and every group gets
+  a `url` with its id filled in. The panel renders a row of chips, one per
+  group, with the count when counts are on, under the **Jump links label**
+  (`jump_label`, default "Jump to"). The chips are `role="option"` links
+  ahead of the results, so ArrowDown reaches them first. The all-results link
+  itself drops any parameter that holds `[group]`.
+
+The **All results label** also takes `[total]`, e.g. "See all [total] results".
+A theme's own copy of `search_quick` needs the chip markup from the module's
+twig to show jump links; the props are `jump_label`, and `count` and `url` on
+each group.
+
 ## Endpoint
 
 `GET /api/neo/search/{variation}?q={text}` → JSON envelope:

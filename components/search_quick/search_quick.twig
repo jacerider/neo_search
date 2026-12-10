@@ -26,6 +26,10 @@
   value in it is plain text, and data.image is already built at the
   variation's image style.
 
+  Jump chips: a group carries a `url` only when the variation shows jump
+  links, and a `count` only when it shows counts. The chips are role="option"
+  links ahead of the results, so ArrowDown reaches them first.
+
   `excerpt` and `rendered` arrive pre-sanitized (Xss::filter down to
   mark/strong/em, and Drupal's render pipeline respectively) as Markup, so they
   print unescaped without |raw. `label` is plain text — never mark it |raw.
@@ -111,6 +115,28 @@
 
   {% if is_cards and results_label %}
     <div class="mb-4 text-sm text-neutral-600" role="presentation">{{ results_label }}</div>
+  {% endif %}
+
+  {%- set jumps = empty ? [] : groups|filter(group => group.url and group.label) %}
+  {%- if jumps is not empty %}
+    <div class="flex flex-wrap items-center gap-2 {{ is_cards ? 'mb-6' : 'px-4 pt-3' }}" role="presentation">
+      {% if jump_label %}
+        <span class="text-xs font-semibold uppercase tracking-wide text-neutral-600">{{ jump_label }}</span>
+      {% endif %}
+      <ul class="m-0 flex list-none flex-wrap gap-2 p-0" role="presentation">
+        {% for group in jumps %}
+          <li role="presentation">
+            <a href="{{ group.url }}" role="option" aria-selected="false"
+              class="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1 text-sm text-default no-underline hover:border-primary hover:text-primary aria-selected:border-primary aria-selected:text-primary">
+              {{- group.label -}}
+              {% if group.count is not null %}
+                <span class="text-xs text-neutral-600">{{ group.count }}</span>
+              {% endif %}
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
   {% endif %}
 
   {% if empty %}

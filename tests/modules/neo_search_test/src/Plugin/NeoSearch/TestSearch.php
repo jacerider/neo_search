@@ -56,6 +56,11 @@ class TestSearch extends NeoSearchPluginBase {
       $item->searchGroup = $fixture['group'];
       $results->addItem($item);
     }
+    // Counts a backend reported itself, as a facet would give them.
+    if ($request->counts && ($counts = $state->get('neo_search_test.counts'))) {
+      $results->setTotal($counts['total']);
+      $results->setGroupCounts($counts['groups']);
+    }
     $results->addCacheTags(['neo_search_test:results']);
     return $results;
   }

@@ -76,6 +76,8 @@ class SearchRunnerTest extends KernelTestBase {
     $this->assertNull($data['emptyMessage']);
     // Per-item data is not on the wire — only the rendered panel.
     $this->assertArrayNotHasKey('groups', $data);
+    // Counts are off: total is the number shown, and there is no `shown`.
+    $this->assertArrayNotHasKey('shown', $data);
     $html = $data['html'];
     $this->assertStringContainsString('Alpha page', $html);
     $this->assertStringContainsString('Gamma page', $html);
@@ -342,6 +344,188 @@ class SearchRunnerTest extends KernelTestBase {
   public function testUnknownVariation(): void {
     $this->expectException(VariationNotFoundException::class);
     $this->runner()->run('does_not_exist', 'page');
+  }
+
+  /**
+   * Tests counts from over-fetched results, when the plugin does not count.
+   *
+   * "a p" matches Alpha page, Gamma page (content) and Delta project (work).
+   * The test plugin returns every match, as one that fetched the count fetch
+   * would, and the runner counts them all before keeping the best `limit`.
+   */
+  public function testCountsFromFetchedResults(): void {
+    $this->config('neo_search.settings')
+      ->set('group_by', 'search_group')
+      ->set('limit', 2)
+      ->set('counts', TRUE)
+      ->set('count_fetch', 10)
+      ->set('group_limit', 1)
+      ->save();
+
+    $data = $this->runner()->run('neo_search', 'a p')->data;
+    $this->assertSame(3, $data['total']);
+    $this->assertSame(1, $data['shown']);
+    $this->assertFalse($data['empty']);
+    $recorded = $this->container->get('state')->get('neo_search_test.results');
+    // Only the best two were kept, both content; work counted but not shown.
+    $this->assertSame(['content' => 2], $recorded['groups']);
+    $this->assertSame(3, $recorded['total']);
+    $this->assertSame(2, $recorded['items']);
+    $this->assertStringNotContainsString('Delta project', $data['html']);
+    // Gamma page counts toward content but is past the per-group limit.
+    $this->assertStringContainsString('Alpha page', $data['html']);
+    $this->assertStringNotContainsString('Gamma page', $data['html']);
+  }
+
+  /**
+   * Tests that counts the plugin reported win over counting fetched items.
+   */
+  public function testCountsFromPlugin(): void {
+    $this->container->get('state')->set('neo_search_test.counts', [
+      'total' => 30,
+      'groups' => ['content' => 20, 'work' => 10],
+    ]);
+    $this->config('neo_search.settings')
+      ->set('group_by', 'search_group')
+      ->set('counts', TRUE)
+      ->save();
+
+    $data = $this->runner()->run('neo_search', 'a p')->data;
+    $this->assertSame(30, $data['total']);
+    $this->assertSame(3, $data['shown']);
+    $recorded = $this->container->get('state')->get('neo_search_test.results');
+    $this->assertSame(['work' => 10, 'content' => 20], $recorded['groups']);
+  }
+
+  /**
+   * Tests that an override group counts every key it maps, once.
+   */
+  public function testCountsFollowOverrides(): void {
+    $this->config('neo_search.settings')
+      ->set('group_by', 'bundle')
+      ->set('counts', TRUE)
+      ->set('count_fetch', 10)
+      ->set('groups', [
+        [
+          'id' => 'reading',
+          'label' => 'Reading',
+          'map' => ['page', 'insight'],
+          'weight' => 0,
+          'hidden' => FALSE,
+        ],
+        [
+          'id' => 'again',
+          'label' => 'Again',
+          'map' => ['page'],
+          'weight' => 1,
+          'hidden' => FALSE,
+        ],
+      ])
+      ->save();
+
+    // "a p" matches two pages and a project. "Again" maps page too, but
+    // "Reading" claimed it first, so its pages count there only.
+    $this->runner()->run('neo_search', 'a p');
+    $recorded = $this->container->get('state')->get('neo_search_test.results');
+    $this->assertSame(['reading' => 2, 'project' => 1], $recorded['groups']);
+  }
+
+  /**
+   * Tests best-match group order.
+   *
+   * Configured, "work" comes first (see ::testSearchGroupGrouping()). Best
+   * match puts "content" first, since it holds the best-scoring hit.
+   */
+  public function testBestMatchGroupOrder(): void {
+    $this->config('neo_search.settings')
+      ->set('group_by', 'search_group')
+      ->set('group_order', 'best_match')
+      ->save();
+
+    $html = $this->runner()->run('neo_search', 'a p')->data['html'];
+    $this->assertLessThan(strpos($html, 'Our work'), strpos($html, 'Content'));
+    $this->assertLessThan(strpos($html, 'Delta project'), strpos($html, 'Gamma page'));
+  }
+
+  /**
+   * Tests that best match also reorders override groups, which sort by weight.
+   */
+  public function testBestMatchReordersOverrideGroups(): void {
+    $this->config('neo_search.settings')
+      ->set('group_by', 'bundle')
+      ->set('group_order', 'best_match')
+      ->set('groups', [
+        [
+          'id' => 'projects',
+          'label' => 'Projects',
+          'map' => ['project'],
+          'weight' => 0,
+          'hidden' => FALSE,
+        ],
+        [
+          'id' => 'pages',
+          'label' => 'Pages',
+          'map' => ['page'],
+          'weight' => 1,
+          'hidden' => FALSE,
+        ],
+      ])
+      ->save();
+
+    $html = $this->runner()->run('neo_search', 'a p')->data['html'];
+    $this->assertLessThan(strpos($html, 'Projects'), strpos($html, 'Pages'));
+  }
+
+  /**
+   * Tests the jump chips: order, counts, URLs, and keyboard order.
+   */
+  public function testJumpLinks(): void {
+    $this->config('neo_search.settings')
+      ->set('group_by', 'search_group')
+      ->set('group_order', 'best_match')
+      ->set('counts', TRUE)
+      ->set('count_fetch', 10)
+      ->set('jump_links', TRUE)
+      ->set('all_results_type', 'url')
+      ->set('all_results_url', '/search?s=[query]&type=[group]#results')
+      ->set('all_results_label', 'See all [total] results')
+      ->save();
+
+    $html = $this->runner()->run('neo_search', 'a p')->data['html'];
+    $this->assertStringContainsString('Jump to', $html);
+
+    preg_match_all('/<a href="([^"]*)" role="option"[^>]*>(.*?)<\/a>/s', $html, $matches);
+    $hrefs = $matches[1];
+    $texts = array_map(fn (string $text) => trim((string) preg_replace('/\s+/', ' ', strip_tags($text))), $matches[2]);
+    // Chips first, in best-match order, with their counts; then the hits,
+    // then the all-results link without the group parameter.
+    $this->assertSame([
+      '/search?s=a%20p&amp;type=content#results',
+      '/search?s=a%20p&amp;type=work#results',
+      '/node/1',
+      '/node/3',
+      '/node/4',
+      '/search?s=a%20p#results',
+    ], $hrefs);
+    $this->assertSame('Content 2', $texts[0]);
+    $this->assertSame('Our work 1', $texts[1]);
+    $this->assertSame('See all 3 results', end($texts));
+  }
+
+  /**
+   * Tests that jump links need the [group] token and grouping.
+   */
+  public function testJumpLinksNeedGroupToken(): void {
+    $this->config('neo_search.settings')
+      ->set('group_by', 'search_group')
+      ->set('jump_links', TRUE)
+      ->set('all_results_type', 'url')
+      ->set('all_results_url', '/search?s=[query]')
+      ->save();
+
+    $html = $this->runner()->run('neo_search', 'a p')->data['html'];
+    $this->assertStringNotContainsString('Jump to', $html);
+    $this->assertSame(4, substr_count($html, 'role="option"'));
   }
 
 }

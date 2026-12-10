@@ -1,5 +1,6 @@
 services:
   neo_search_test.subscriber:
     class: Drupal\neo_search_test\EventSubscriber\NeoSearchTestSubscriber
+    arguments: ['@state', '@entity_type.manager']
     tags:
       - { name: event_subscriber }

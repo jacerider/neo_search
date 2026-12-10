@@ -108,23 +108,30 @@ class EntityLabelSearch extends NeoSearchPluginBase implements ContainerFactoryP
     }
 
     $storage = $this->entityTypeManager->getStorage($entity_type_id);
-    $query = $storage->getQuery()
-      ->condition($definition->getKey('label'), $request->query, 'CONTAINS')
-      ->accessCheck(TRUE)
-      ->range(0, $request->limit)
-      ->sort($definition->getKey('label'));
-    if ($definition->hasKey('published')) {
-      $query->condition($definition->getKey('published'), 1);
-    }
-    $bundles = array_filter($this->configuration['bundles']);
-    if ($bundles && $definition->hasKey('bundle')) {
-      $query->condition($definition->getKey('bundle'), array_values($bundles), 'IN');
-    }
+    $buildQuery = function () use ($storage, $definition, $request) {
+      $query = $storage->getQuery()
+        ->condition($definition->getKey('label'), $request->query, 'CONTAINS')
+        ->accessCheck(TRUE);
+      if ($definition->hasKey('published')) {
+        $query->condition($definition->getKey('published'), 1);
+      }
+      $bundles = array_filter($this->configuration['bundles']);
+      if ($bundles && $definition->hasKey('bundle')) {
+        $query->condition($definition->getKey('bundle'), array_values($bundles), 'IN');
+      }
+      return $query;
+    };
     if ($definition->isTranslatable()) {
       $results->addCacheContexts(['languages:language_content']);
     }
 
-    $ids = $query->execute();
+    if ($request->counts) {
+      $results->setTotal((int) $buildQuery()->count()->execute());
+    }
+    $ids = $buildQuery()
+      ->range(0, $request->fetchLimit())
+      ->sort($definition->getKey('label'))
+      ->execute();
     $bundle_info = $this->bundleInfo->getBundleInfo($entity_type_id);
     foreach ($ids ? $storage->loadMultiple($ids) : [] as $entity) {
       if ($entity->hasTranslation($request->langcode)) {

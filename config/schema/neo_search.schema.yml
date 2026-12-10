@@ -31,6 +31,15 @@ neo_search:
     group_limit:
       type: integer
       label: 'Maximum results per group'
+    group_order:
+      type: string
+      label: 'Group order'
+    counts:
+      type: boolean
+      label: 'Show real counts'
+    count_fetch:
+      type: integer
+      label: 'Results fetched for counting'
     groups:
       type: sequence
       label: 'Group overrides'
@@ -116,6 +125,9 @@ neo_search:
     all_results_min:
       type: integer
       label: 'All results link threshold'
+    jump_links:
+      type: boolean
+      label: 'Jump links'
     empty_message:
       type: label
       label: 'Empty message'
@@ -125,6 +137,9 @@ neo_search:
     all_results_label:
       type: label
       label: 'All results label'
+    jump_label:
+      type: label
+      label: 'Jump links label'
     flood_enabled:
       type: boolean
       label: 'Flood control enabled'

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Drupal\neo_search_test\EventSubscriber;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\State\StateInterface;
 use Drupal\neo_search\Event\NeoSearchItemDataEvent;
 use Drupal\neo_search\Event\NeoSearchResultsEvent;
 use Drupal\neo_search\SearchResultItem;
@@ -12,16 +14,33 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 /**
  * Injects results for "inject-me", and fills card data from state.
+ *
+ * Also records what tests need to see from outside the runner: the groups
+ * and counts the results event receives, and the Search API query the
+ * search_api backend runs. And it can take the facets feature away from every
+ * Search API server, to exercise the over-fetch fallback.
  */
 class NeoSearchTestSubscriber implements EventSubscriberInterface {
+
+  /**
+   * Constructs the subscriber.
+   */
+  public function __construct(
+    protected StateInterface $state,
+    protected EntityTypeManagerInterface $entityTypeManager,
+  ) {}
 
   /**
    * {@inheritdoc}
    */
   public static function getSubscribedEvents(): array {
+    // Search API events by name: their classes only autoload when
+    // search_api is installed, and not every test installs it.
     return [
       NeoSearchResultsEvent::EVENT_NAME => 'onResults',
       NeoSearchItemDataEvent::EVENT_NAME => 'onItemData',
+      'search_api.determining_server_features' => 'onServerFeatures',
+      'search_api.query_pre_execute' => 'onQueryPreExecute',
     ];
   }
 
@@ -29,6 +48,16 @@ class NeoSearchTestSubscriber implements EventSubscriberInterface {
    * Injects an item in a new group.
    */
   public function onResults(NeoSearchResultsEvent $event): void {
+    $groups = [];
+    foreach ($event->results->getGroups() as $group) {
+      $groups[$group['id']] = $group['count'] ?? NULL;
+    }
+    $this->state->set('neo_search_test.results', [
+      'groups' => $groups,
+      'total' => $event->results->getTotal(),
+      'items' => count($event->results),
+    ]);
+
     if ($event->request->query !== 'inject-me') {
       return;
     }
@@ -50,6 +79,36 @@ class NeoSearchTestSubscriber implements EventSubscriberInterface {
   }
 
   /**
+   * Removes the facets feature when neo_search_test.no_facets is set.
+   *
+   * @param \Drupal\search_api\Event\DeterminingServerFeaturesEvent $event
+   *   The event.
+   */
+  public function onServerFeatures($event): void {
+    if ($this->state->get('neo_search_test.no_facets')) {
+      $features = &$event->getFeatures();
+      $features = array_values(array_diff($features, ['search_api_facets']));
+    }
+  }
+
+  /**
+   * Records the range and facets of a neo_search Search API query.
+   *
+   * @param \Drupal\search_api\Event\QueryPreExecuteEvent $event
+   *   The event.
+   */
+  public function onQueryPreExecute($event): void {
+    $query = $event->getQuery();
+    if (!$query->hasTag('neo_search')) {
+      return;
+    }
+    $this->state->set('neo_search_test.query', [
+      'range' => $query->getOption('limit'),
+      'facets' => $query->getOption('search_api_facets'),
+    ]);
+  }
+
+  /**
    * Fills card data per bundle from the neo_search_test.item_data state.
    *
    * Keys per bundle: kicker, meta, crumb, badges, image (setImage()
@@ -57,7 +116,7 @@ class NeoSearchTestSubscriber implements EventSubscriberInterface {
    * the meta) and action (markup).
    */
   public function onItemData(NeoSearchItemDataEvent $event): void {
-    $state = \Drupal::state();
+    $state = $this->state;
     $state->set('neo_search_test.item_data_calls', (int) $state->get('neo_search_test.item_data_calls', 0) + 1);
     $config = $state->get('neo_search_test.item_data', [])[$event->entity->bundle()] ?? NULL;
     if (!$config) {
@@ -76,7 +135,7 @@ class NeoSearchTestSubscriber implements EventSubscriberInterface {
     }
     if (isset($config['parent'])) {
       [$entityTypeId, $id] = $config['parent'];
-      $parent = \Drupal::entityTypeManager()->getStorage($entityTypeId)->load($id);
+      $parent = $this->entityTypeManager->getStorage($entityTypeId)->load($id);
       if ($parent) {
         $data->meta = $parent->label();
         $data->addCacheableDependency($parent);
