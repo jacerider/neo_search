@@ -12,6 +12,7 @@ use Drupal\search_api\Entity\Index;
 use Drupal\search_api\Entity\Server;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\views\Entity\View;
+use Drupal\views\Views;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
@@ -139,10 +140,10 @@ class SearchListOverviewTest extends KernelTestBase {
   /**
    * Enables the search group processor and indexes the content.
    */
-  protected function enableGroups(): void {
+  protected function enableGroups(array $groups = self::GROUPS): void {
     $index = Index::load('site');
     $index->addProcessor($this->container->get('search_api.plugin_helper')
-      ->createProcessorPlugin($index, 'neo_search_group', ['groups' => self::GROUPS]));
+      ->createProcessorPlugin($index, 'neo_search_group', ['groups' => $groups]));
     $index->save();
   }
 
@@ -159,6 +160,8 @@ class SearchListOverviewTest extends KernelTestBase {
    * @param array $overview
    *   Overrides for the overview settings setup writes when the index has
    *   the group processor.
+   * @param bool $multiple
+   *   Whether the `type` group filter accepts several values.
    */
   protected function createSearch(array $overview = [], bool $multiple = FALSE): void {
     $setup = $this->container->get('neo_search.setup');
@@ -383,6 +386,57 @@ class SearchListOverviewTest extends KernelTestBase {
     $this->assertSame([], $this->sections($html));
     $this->assertSame(['foo foo foo foo article one', 'foo foo foo page one'], $this->listTitles($html));
     $this->assertStringContainsString('5 results', $html);
+  }
+
+  /**
+   * Runs the search view and reads the `type` filter's option values.
+   *
+   * @param array $input
+   *   The exposed input.
+   * @param bool $facet
+   *   Whether the view lists `type` in its facet_filters.
+   */
+  protected function typeOptions(array $input, bool $facet = TRUE): array {
+    $storage = View::load('search');
+    $storage->setThirdPartySetting('neo_search', 'facet_filters', $facet ? ['type'] : []);
+    $storage->save();
+    $view = Views::getView('search');
+    $view->setDisplay('default');
+    $view->setExposedInput($input);
+    $view->execute();
+    $options = array_map('strval', array_keys($view->exposed_widgets['type']['#options'] ?? []));
+    return array_values(array_diff($options, ['All']));
+  }
+
+  /**
+   * Tests that facet_filters narrows a filter's options to the results.
+   */
+  public function testFacetFiltersNarrowOptions(): void {
+    $groups = self::GROUPS;
+    $groups[] = [
+      'id' => 'events',
+      'label' => 'Events',
+      'weight' => 2,
+      'keys' => ['entity:node:event'],
+    ];
+    $this->enableGroups($groups);
+    $this->index();
+    $this->createSearch([], TRUE);
+
+    // Off: every option, including a group with no content at all.
+    $this->assertSame(['pages', 'articles', 'events'], $this->typeOptions(['s' => 'foo'], FALSE));
+    // On: only the groups with results for the keys.
+    $this->assertSame(['pages', 'articles'], $this->typeOptions(['s' => 'foo']));
+    $this->assertSame(['articles'], $this->typeOptions(['s' => 'article']));
+    // An applied option does not narrow its own filter: the sibling stays
+    // on offer while the filter is applied.
+    $this->assertSame(['pages', 'articles'], $this->typeOptions(['s' => 'foo', 'type' => ['articles']]));
+    // Still so when the applied option leaves no results: the keys alone
+    // match articles, which a visitor can switch to.
+    $this->assertSame(['pages', 'articles'], $this->typeOptions(['s' => 'article', 'type' => ['pages']]));
+    // Nothing matches the keys: only what is applied, so it can be unticked.
+    $this->assertSame(['pages'], $this->typeOptions(['s' => 'nothing', 'type' => ['pages']]));
+    $this->assertSame([], $this->typeOptions(['s' => 'nothing']));
   }
 
 }

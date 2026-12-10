@@ -127,7 +127,9 @@ class SearchOverview implements ResetInterface {
     catch (\Exception) {
       return;
     }
-    $query->getSearchApiQuery()->setOption('search_api_facets', [
+    // Merged: SearchFilterOptions adds facets of its own to the same option.
+    $searchQuery = $query->getSearchApiQuery();
+    $searchQuery->setOption('search_api_facets', $searchQuery->getOption('search_api_facets', []) + [
       $field => [
         'field' => $field,
         'limit' => 0,

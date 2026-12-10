@@ -229,6 +229,11 @@ focused while empty. Off until the list has a row.
 A theme's own copy of `search_quick` needs the `popular` branch from the
 module's twig to show the chips.
 
+To show the same chips anywhere else, such as a results page with nothing
+found, bind an array prop to the *Search | Popular searches* value provider
+(`neo_search_popular`) and pick the variation. The prop receives the rows,
+`{label, url}`, with the variation's cacheability.
+
 ## Grouped results page (overview)
 
 With no group selected, the `search_list` results page can show one section
@@ -274,6 +279,36 @@ and `mode` (`overview` or `list`). Items keep their shape and can also carry
 nothing can claim the view for it; copy the `groups` branch and the `result`
 macro from the module's twig, and declare `groups` **before** `items` in the
 yml (its provider has to claim the view before the items binding runs it).
+
+## Filters narrowed to the results
+
+A results page's sidebar should not offer "Louis" when nothing from Louis
+matches. List the exposed filters to narrow, by identifier, as
+`third_party_settings.neo_search.facet_filters` on the search view:
+
+```yaml
+third_party_settings:
+  neo_search:
+    facet_filters: [restaurant, kind, category]
+```
+
+For each one the query asks for an "or" facet on the filter's field, and after
+execution the filter keeps only the options present in the results, plus any
+the visitor has applied. "Or" means a filter does not narrow itself: with one
+restaurant ticked the others stay on offer, while every other filter and the
+search keys still narrow it. A filter with nothing left in the results keeps
+only what is applied, so it can be unticked.
+
+The trimmed list is what the exposed form, a `views_exposed_filters` slot and
+a `views_filter` prop all read, so a template can hide a group with fewer than
+two options. Nothing changes on a server that cannot facet. There are no
+counts.
+
+The filter's condition moves into its own condition group tagged
+`facet:<field>` on the query itself (Solr would otherwise fold the tag into
+the whole filter group and exclude the sibling filters too). That is only
+equivalent while the view's filter groups are ANDed, so with an OR group the
+condition stays where it is and the facet narrows to the applied values.
 
 ## Endpoint
 

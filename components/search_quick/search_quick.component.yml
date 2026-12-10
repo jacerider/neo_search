@@ -77,7 +77,8 @@ props:
       title: 'Popular searches'
       description: 'The popular searches state: set only for the exact empty query, when the variation has popular searches. Render these as chips in place of results. Every url is resolved, and every label is plain text.'
       examples:
-        - [{ label: 'Pasta', url: '/search?s=Pasta' }, { label: 'Catering', url: '/catering' }]
+        - { label: 'Pasta', url: '/search?s=Pasta' }
+        - { label: 'Catering', url: '/catering' }
       items:
         type: object
         title: 'Popular search'

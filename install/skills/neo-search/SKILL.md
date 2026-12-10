@@ -258,6 +258,26 @@ Tests: `SearchListOverviewTest` (fixture of the pre-overview list markup in
 `tests/fixtures/search-list.html`, sections, facets past the cap, group
 filter, binding without the provider).
 
+**Filters narrowed to the results (`facet_filters`):** opt-in on the view,
+`third_party_settings.neo_search.facet_filters: [identifier, …]`.
+`SearchFilterOptions` (`neo_search.filter_options`): `views_query_alter` merges
+an `or` facet per filter into `search_api_facets` (the overview merges into
+the same option; never overwrite it) and moves the filter's condition out of
+its views where group into a ROOT condition group tagged `facet:<field>`.
+Root, not nested: search_api_solr's `reduceFilterQueries()` folds a nested
+group into its parent fq with merged tags, so the exclusion would drop every
+sibling filter. Skipped unless the groups are ANDed. `views_post_execute` trims
+`$view->exposed_widgets[$identifier]['#options']` (what `views_filter` props
+read) to facet values plus applied values; a requested facet missing from the
+results (Solr omits empty ones, and all of them on zero results) trims to the
+applied values. Tests: `SearchListOverviewTest::testFacetFiltersNarrowOptions`.
+
+**Popular searches as a prop (`neo_search_popular`):** value provider for any
+array prop, setting `variation`; fills `{label, url}` rows from
+`neo_search.popular`. Not editable, and it fetches its services lazily:
+applicable plugins are constructed on every array prop, and an injected
+settings repository memoizes early (broke SearchComponentEntityTest).
+
 **Restyle or re-lay-out the panel** — do NOT reach for CSS overrides or edit
 `panel.ts`. The theme already owns `<theme>/components/search_quick`: both
 components declare `neo_install: true`, so neo_alchemist copies them into the
@@ -365,6 +385,9 @@ value the user has not just typed.
 - Popular searches and the all-results URL: `src/PopularSearches.php`
   (`neo_search.popular`), `src/PopularSearchList.php`, `src/SearchResultsUrl.php`
   (`neo_search.results_url`)
+- Filters narrowed to the results: `src/SearchFilterOptions.php`
+  (`neo_search.filter_options`)
+- Popular searches as a prop: `src/Plugin/ComponentValue/PopularSearchesValue.php`
 - Grouped results page: `src/SearchOverview.php` (`neo_search.overview`),
   `src/Plugin/ComponentValue/SearchGroupsValue.php`,
   `src/Plugin/views/field/SearchGroupField.php`

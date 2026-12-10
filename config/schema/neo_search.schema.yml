@@ -294,6 +294,12 @@ views.view.*.third_party.neo_search:
         per_group:
           type: integer
           label: 'Results per group'
+    facet_filters:
+      type: sequence
+      label: 'Exposed filters narrowed to the options in the results'
+      sequence:
+        type: string
+        label: 'Exposed filter identifier'
 
 neo_alchemist.neo_component_value.neo_search_groups:
   type: mapping
@@ -302,3 +308,11 @@ neo_alchemist.neo_component_value.neo_search_groups:
     context:
       type: string
       label: 'Views context'
+
+neo_alchemist.neo_component_value.neo_search_popular:
+  type: mapping
+  label: 'Popular searches value provider'
+  mapping:
+    variation:
+      type: string
+      label: 'Search variation'

@@ -106,16 +106,22 @@ function neo_search_views_pre_build(ViewExecutable $view) {
 
 /**
  * Implements hook_views_query_alter().
+ *
+ * Asks for the overview's group facet and the facet filters' facets.
  */
 function neo_search_views_query_alter(ViewExecutable $view, QueryPluginBase $query) {
   \Drupal::service('neo_search.overview')->queryAlter($view, $query);
+  \Drupal::service('neo_search.filter_options')->queryAlter($view, $query);
 }
 
 /**
  * Implements hook_views_post_execute().
+ *
+ * Buckets an overview and trims the facet filters' options to the results.
  */
 function neo_search_views_post_execute(ViewExecutable $view) {
   \Drupal::service('neo_search.overview')->postExecute($view);
+  \Drupal::service('neo_search.filter_options')->postExecute($view);
 }
 
 /**

@@ -49,6 +49,9 @@ services:
     class: Drupal\neo_search\PopularSearches
     arguments: ['@neo_search.settings', '@neo_search.results_url']
 
+  neo_search.filter_options:
+    class: Drupal\neo_search\SearchFilterOptions
+
   neo_search.overview:
     class: Drupal\neo_search\SearchOverview
     arguments: ['@neo_search.group_map']
