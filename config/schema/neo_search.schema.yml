@@ -140,6 +140,22 @@ neo_search:
     jump_label:
       type: label
       label: 'Jump links label'
+    popular:
+      type: sequence
+      label: 'Popular searches'
+      sequence:
+        type: mapping
+        label: 'Popular search'
+        mapping:
+          term:
+            type: label
+            label: 'Term'
+          url:
+            type: string
+            label: 'Link'
+    popular_label:
+      type: label
+      label: 'Popular searches label'
     flood_enabled:
       type: boolean
       label: 'Flood control enabled'

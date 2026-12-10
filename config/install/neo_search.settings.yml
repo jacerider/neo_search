@@ -33,6 +33,8 @@ empty_message: 'No results found.'
 results_label: 'Showing results for "[query]"'
 all_results_label: 'View all results'
 jump_label: 'Jump to'
+popular: []
+popular_label: 'Popular searches'
 flood_enabled: true
 flood_threshold: 60
 flood_window: 60

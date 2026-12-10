@@ -45,6 +45,7 @@ class SearchSettings extends SettingsBase {
   protected $strictParents = [
     ['plugin_settings'],
     ['groups'],
+    ['popular'],
     ['view_modes'],
     ['cache_contexts'],
   ];
@@ -476,6 +477,21 @@ class SearchSettings extends SettingsBase {
       ],
     ];
 
+    // -- Popular searches.
+    $form['popular_searches'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Popular searches'),
+      '#group' => $group,
+      '#parents' => $parents,
+    ];
+    $form['popular_searches']['popular'] = $this->buildPopularTable($parents);
+    $form['popular_searches']['popular_label'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Popular searches label'),
+      '#description' => $this->t('Shown above the chips. Leave empty to hide.'),
+      '#default_value' => $this->getValue('popular_label'),
+    ];
+
     // -- Texts.
     $form['texts'] = [
       '#type' => 'details',
@@ -624,6 +640,67 @@ class SearchSettings extends SettingsBase {
         '#title_display' => 'invisible',
         '#default_value' => $row['weight'] ?? $delta,
         '#attributes' => ['class' => ['neo-search-group-weight']],
+      ];
+    }
+
+    return $table;
+  }
+
+  /**
+   * Builds the popular searches table.
+   */
+  protected function buildPopularTable(array $parents): array {
+    $table = [
+      '#type' => 'table',
+      '#caption' => $this->t('Popular searches'),
+      '#header' => [
+        $this->t('Term'),
+        $this->t('Link'),
+        $this->t('Weight'),
+      ],
+      '#tabledrag' => [
+        [
+          'action' => 'order',
+          'relationship' => 'sibling',
+          'group' => 'neo-search-popular-weight',
+        ],
+      ],
+      '#parents' => array_merge($parents, ['popular']),
+      '#prefix' => '<p class="form-item__description">' . $this->t('Shown as chips when the input is focused while empty. A term without a link goes to the all-results URL for that term; a link can be an internal path such as <code>/menu</code> or a full URL. Rows without a term are ignored, and an empty list turns the feature off.') . '</p>',
+    ];
+
+    // Always render three blank rows for adding new terms.
+    $rows = array_values($this->getValue('popular') ?: []);
+    $rows[] = [];
+    $rows[] = [];
+    $rows[] = [];
+
+    foreach ($rows as $delta => $row) {
+      $table[$delta]['#attributes']['class'][] = 'draggable';
+      $table[$delta]['#weight'] = $delta;
+      $table[$delta]['term'] = [
+        '#type' => 'textfield',
+        '#title' => $this->t('Term'),
+        '#title_display' => 'invisible',
+        '#default_value' => $row['term'] ?? '',
+        '#size' => 24,
+      ];
+      $table[$delta]['url'] = [
+        '#type' => 'textfield',
+        '#title' => $this->t('Link'),
+        '#title_display' => 'invisible',
+        '#default_value' => $row['url'] ?? '',
+        '#size' => 40,
+        '#maxlength' => 2048,
+        '#placeholder' => $this->t('Optional, e.g. /catering'),
+      ];
+      $table[$delta]['weight'] = [
+        '#type' => 'weight',
+        '#title' => $this->t('Weight'),
+        '#title_display' => 'invisible',
+        '#default_value' => $delta,
+        '#delta' => 50,
+        '#attributes' => ['class' => ['neo-search-popular-weight']],
       ];
     }
 
@@ -781,6 +858,17 @@ class SearchSettings extends SettingsBase {
       }
       usort($groups, fn (array $a, array $b) => $a['weight'] <=> $b['weight']);
       $values['groups'] = $groups;
+    }
+
+    // Normalize the popular searches table: drop rows without a term, keep the
+    // dragged order, and store no weights (the list order is the weight).
+    if (isset($values['popular']) && is_array($values['popular'])) {
+      $rows = array_filter($values['popular'], fn ($row) => is_array($row) && trim((string) ($row['term'] ?? '')) !== '');
+      uasort($rows, fn (array $a, array $b) => (int) ($a['weight'] ?? 0) <=> (int) ($b['weight'] ?? 0));
+      $values['popular'] = array_values(array_map(fn (array $row) => [
+        'term' => trim((string) $row['term']),
+        'url' => trim((string) ($row['url'] ?? '')),
+      ], $rows));
     }
 
     // Only persist plugin settings the selected plugin understands, and give

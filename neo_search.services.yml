@@ -25,6 +25,8 @@ services:
       - '@theme.manager'
       - '@logger.channel.neo_search'
       - '@neo_search.item_data'
+      - '@neo_search.results_url'
+      - '@neo_search.popular'
       - '%cache_contexts%'
 
   neo_search.item_data:
@@ -37,6 +39,14 @@ services:
       - '@current_user'
     tags:
       - { name: kernel.reset, method: reset }
+
+  neo_search.results_url:
+    class: Drupal\neo_search\SearchResultsUrl
+    arguments: ['@entity_type.manager']
+
+  neo_search.popular:
+    class: Drupal\neo_search\PopularSearches
+    arguments: ['@neo_search.settings', '@neo_search.results_url']
 
   neo_search.setup:
     class: Drupal\neo_search\SearchSetup

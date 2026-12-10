@@ -10,6 +10,13 @@ export interface NeoSearchEnvelope {
   empty: boolean;
   emptyMessage: string | null;
   /**
+   * Set only on the popular searches state (the exact empty query): the
+   * number of popular search chips in the html.
+   */
+  popular?: number;
+  /** Set only when the variation shows counts: the results in the panel. */
+  shown?: number;
+  /**
    * The panel body, rendered server-side by the search_quick component.
    *
    * Injected verbatim; the per-result data is deliberately not on the wire.
@@ -48,4 +55,9 @@ export interface NeoSearchConfig {
   maxChars: number;
   debounce: number;
   breakpoint: string;
+  /**
+   * Whether the variation has popular searches. When it does, focusing the
+   * input while it is empty fetches and shows them (the exact empty query).
+   */
+  popular: boolean;
 }

@@ -54,6 +54,11 @@ export default class NeoSearchInstance {
     }
     const query = this.normalize(this.input.value);
     window.clearTimeout(this.debounceTimer);
+    // Clearing the input brings the popular searches back, when there are any.
+    if (query === '' && this.config.popular) {
+      this.fetchResults('');
+      return;
+    }
     if (query.length < this.config.minChars) {
       this.close();
       return;
@@ -82,13 +87,19 @@ export default class NeoSearchInstance {
    * Shows the results already held for the current value, if there are any.
    *
    * Memo-only by design — reopening is a display concern, so it must never put
-   * a request on the wire for a value the user has not just typed.
+   * a request on the wire for a value the user has not just typed. The one
+   * exception is the empty input of a variation with popular searches: that
+   * state is fetched once, on the first focus, and memoized like any other.
    */
   protected reopen(): void {
     if (!this.enabled || this.panel.isOpen) {
       return;
     }
     const query = this.normalize(this.input.value);
+    if (query === '' && this.config.popular) {
+      this.fetchResults('');
+      return;
+    }
     if (query.length < this.config.minChars) {
       return;
     }
@@ -230,6 +241,13 @@ export default class NeoSearchInstance {
    * Renders and opens the panel for an envelope.
    */
   protected show(envelope: NeoSearchEnvelope): void {
+    // An empty query only ever means the popular searches state; a variation
+    // whose list resolved to nothing answers it with an empty panel, which
+    // must not open as "no results".
+    if (envelope.query === '' && !envelope.popular) {
+      this.close();
+      return;
+    }
     this.panel.render(envelope);
     this.activeIndex = -1;
     this.input.removeAttribute('aria-activedescendant');

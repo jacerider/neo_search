@@ -40,6 +40,7 @@ declare namespace drupal {
         maxChars: number;
         debounce: number;
         breakpoint: string;
+        popular: boolean;
       }>;
     };
 

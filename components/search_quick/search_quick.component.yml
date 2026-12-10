@@ -72,6 +72,27 @@ props:
       title: 'All results label'
       description: 'Configured link text for the all-results link, with [total] already substituted.'
       examples: ['View all results']
+    popular:
+      type: array
+      title: 'Popular searches'
+      description: 'The popular searches state: set only for the exact empty query, when the variation has popular searches. Render these as chips in place of results. Every url is resolved, and every label is plain text.'
+      examples:
+        - [{ label: 'Pasta', url: '/search?s=Pasta' }, { label: 'Catering', url: '/catering' }]
+      items:
+        type: object
+        title: 'Popular search'
+        properties:
+          label:
+            type: string
+            title: 'Term'
+          url:
+            type: string
+            title: 'URL'
+    popular_label:
+      type: [string, 'null']
+      title: 'Popular searches label'
+      description: 'Heading for the popular searches state. NULL when it is empty.'
+      examples: ['Popular searches']
     jump_label:
       type: [string, 'null']
       title: 'Jump label'

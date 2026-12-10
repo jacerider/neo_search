@@ -32,7 +32,9 @@ use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 /**
  * Orchestrates quick search requests.
  *
- * Flow: resolve variation → normalize → length gate → cache lookup → flood →
+ * Flow: resolve variation → normalize → length gate (the exact empty query
+ * passes when the variation has popular searches) → cache lookup → popular
+ * state, or flood →
  * query event → plugin → count → group → results event → render enrichment →
  * envelope → cache store.
  */
@@ -67,6 +69,8 @@ class SearchRunner {
     protected ThemeManagerInterface $themeManager,
     protected LoggerInterface $logger,
     protected SearchItemDataResolver $itemData,
+    protected SearchResultsUrl $resultsUrl,
+    protected PopularSearches $popular,
     protected array $validCacheContexts = [],
   ) {}
 
@@ -94,8 +98,13 @@ class SearchRunner {
     $query = trim((string) preg_replace('/\s+/u', ' ', $rawQuery));
     $query = mb_substr($query, 0, max(1, (int) $values['max_chars']));
 
+    // The exact empty query is the popular searches state, when the variation
+    // has any: it is rendered and cached like a query, but never reaches flood
+    // control or the backend.
+    $isPopular = $query === '' && !empty($values['popular']);
+
     // Length gate: never hits flood or the backend.
-    if (mb_strlen($query) < (int) $values['min_chars']) {
+    if (!$isPopular && mb_strlen($query) < (int) $values['min_chars']) {
       return new SearchPayload(
         $this->buildEnvelope($settings->id(), $query, [], 0, $values, NULL, $settingsCacheability),
         $settingsCacheability
@@ -129,6 +138,20 @@ class SearchRunner {
     ]);
     if ($cached = $this->cache->get($cid)) {
       return new SearchPayload($cached->data['payload'], $cached->data['cacheability']);
+    }
+
+    if ($isPopular) {
+      $popular = $this->popular->get($settings->id());
+      $cacheability = CacheableMetadata::createFromObject($popular)
+        ->merge($settingsCacheability)
+        ->addCacheContexts($contexts)
+        ->addCacheTags(['neo_search', 'rendered']);
+      $envelope = $this->buildPopularEnvelope($settings->id(), $popular, $values, $cacheability);
+      $this->cache->set($cid, [
+        'payload' => $envelope,
+        'cacheability' => $cacheability,
+      ], Cache::PERMANENT, $cacheability->getCacheTags());
+      return new SearchPayload($envelope, $cacheability);
     }
 
     // Flood control protects the expensive path only (cache hits are cheap).
@@ -202,12 +225,12 @@ class SearchRunner {
     // fewer than are shown; without, it stays the number shown.
     $total = $request->counts ? max($shown, (int) $results->getTotal()) : $shown;
 
-    $urlTemplate = $this->buildResultsUrlTemplate($values, $cacheability);
-    $allResultsUrl = $urlTemplate === NULL ? NULL : $this->fillResultsUrl($urlTemplate, $request);
+    $urlTemplate = $this->resultsUrl->template($values, $cacheability);
+    $allResultsUrl = $urlTemplate === NULL ? NULL : $this->resultsUrl->fill($urlTemplate, $request->rawQuery);
     if (!empty($values['jump_links']) && $urlTemplate !== NULL && str_contains($urlTemplate, '[group]')) {
       foreach ($groups as &$group) {
         if ((string) $group['label'] !== '') {
-          $group['url'] = $this->fillResultsUrl($urlTemplate, $request, (string) $group['id']);
+          $group['url'] = $this->resultsUrl->fill($urlTemplate, $request->rawQuery, (string) $group['id']);
         }
       }
       unset($group);
@@ -520,72 +543,40 @@ class SearchRunner {
   }
 
   /**
-   * Builds the all-results URL template, if configured.
+   * Builds the envelope for the popular searches state.
    *
-   * The template carries the `[query]` token, and `[group]` when a custom URL
-   * names one. See ::fillResultsUrl().
+   * `popular` carries the number of chips, for the announcer. A list that
+   * resolved to no rows (no links, and no all-results URL to fall back on)
+   * renders as the length gate does: an empty panel the client keeps closed.
    */
-  protected function buildResultsUrlTemplate(array $values, CacheableMetadata $cacheability): ?string {
-    $type = $values['all_results_type'] ?? 'none';
-    if ($type === 'url' && !empty($values['all_results_url'])) {
-      return (string) $values['all_results_url'];
+  protected function buildPopularEnvelope(string $settingsId, PopularSearchList $popular, array $values, CacheableMetadata $cacheability): array {
+    if (!count($popular)) {
+      return $this->buildEnvelope($settingsId, '', [], 0, $values, NULL, $cacheability);
     }
-    if ($type === 'view' && !empty($values['all_results_view']) && str_contains($values['all_results_view'], ':')) {
-      [$viewId, $displayId] = explode(':', $values['all_results_view'], 2);
-      $storage = $this->entityTypeManager->getStorage('view');
-      /** @var \Drupal\views\ViewEntityInterface|null $view */
-      $view = $storage ? $storage->load($viewId) : NULL;
-      if (!$view) {
-        return NULL;
-      }
-      $cacheability->addCacheableDependency($view);
-      $display = $view->getDisplay($displayId);
-      $default = $view->getDisplay('default');
-      $path = $display['display_options']['path'] ?? NULL;
-      if (!$path) {
-        return NULL;
-      }
-      $filters = ($display['display_options']['filters'] ?? []) ?: ($default['display_options']['filters'] ?? []);
-      $identifier = NULL;
-      foreach ($filters as $filter) {
-        if (($filter['plugin_id'] ?? '') === 'search_api_fulltext' && !empty($filter['exposed'])) {
-          $identifier = $filter['expose']['identifier'] ?? NULL;
-          break;
-        }
-      }
-      if (!$identifier) {
-        return NULL;
-      }
-      return '/' . ltrim($path, '/') . '?' . rawurlencode($identifier) . '=[query]';
-    }
-    return NULL;
-  }
-
-  /**
-   * Fills the all-results URL template for the query and, optionally, a group.
-   *
-   * Without a group, every query parameter that carries the `[group]` token is
-   * dropped, so the all-results link does not send an empty filter value.
-   */
-  protected function fillResultsUrl(string $template, SearchRequest $request, ?string $groupId = NULL): string {
-    if ($groupId === NULL && str_contains($template, '[group]')) {
-      $fragment = '';
-      if (($hash = strpos($template, '#')) !== FALSE) {
-        $fragment = substr($template, $hash);
-        $template = substr($template, 0, $hash);
-      }
-      $parts = explode('?', $template, 2);
-      $params = isset($parts[1]) ? array_filter(
-        explode('&', $parts[1]),
-        fn (string $param): bool => $param !== '' && !str_contains($param, '[group]'),
-      ) : [];
-      $template = str_replace('[group]', '', $parts[0]) . ($params ? '?' . implode('&', $params) : '') . $fragment;
-    }
-    return str_replace(
-      ['[query]', '[group]'],
-      [rawurlencode($request->rawQuery), rawurlencode((string) $groupId)],
-      $template,
-    );
+    return [
+      'query' => '',
+      'variation' => $settingsId,
+      'total' => 0,
+      'empty' => FALSE,
+      'emptyMessage' => NULL,
+      'popular' => count($popular),
+      'html' => $this->renderComponent([
+        'display' => (string) ($values['display'] ?? 'list'),
+        'columns' => (int) ($values['columns'] ?? 3),
+        'query' => '',
+        'total' => 0,
+        'shown' => 0,
+        'empty' => FALSE,
+        'groups' => [],
+        'all_results_url' => NULL,
+        'all_results_label' => '',
+        'results_label' => NULL,
+        'empty_message' => NULL,
+        'jump_label' => NULL,
+        'popular' => $popular->rows,
+        'popular_label' => $popular->label !== '' ? $popular->label : NULL,
+      ], $values, $cacheability),
+    ];
   }
 
   /**
@@ -654,8 +645,16 @@ class SearchRunner {
       'results_label' => $shown > 0 ? str_replace('[query]', $query, (string) $values['results_label']) : NULL,
       'empty_message' => $emptyMessage,
       'jump_label' => !empty($values['jump_links']) && $jumpLabel !== '' ? $jumpLabel : NULL,
+      'popular' => [],
+      'popular_label' => NULL,
     ];
+    return $this->renderComponent($props, $values, $cacheability);
+  }
 
+  /**
+   * Renders the variation's search_quick component with the given props.
+   */
+  protected function renderComponent(array $props, array $values, CacheableMetadata $cacheability): string {
     $entity = $this->resolveComponentEntity($values, $cacheability);
     if ($entity) {
       $build = $entity->toRenderable();

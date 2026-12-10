@@ -197,6 +197,25 @@ settings, off = byte-identical panel (same fixtures).
   `search_api.determining_server_features`, each count checked against a
   direct query).
 
+**Popular searches (empty-input chips):** variation settings `popular` (rows
+of `term` + optional `url`, tabledrag, list order = weight; in
+`$strictParents`) and `popular_label`. `neo_search.popular`
+(`src/PopularSearches.php`) `get($variation)` returns a `PopularSearchList`
+(`rows` of `label` + resolved `url`, `label`, cacheability): a row's link goes
+through `Url::fromUri()` (has a scheme) or `Url::fromUserInput()`; a row
+without one fills the all-results template with the term and is dropped when
+there is none. The all-results template lives in `neo_search.results_url`
+(`src/SearchResultsUrl.php`: `template()` + `fill()`), shared with the
+runner's all-results and jump links. In `SearchRunner::run()` the **exact**
+empty normalized query passes the length gate only when `popular` is set;
+after the cache lookup it renders `search_quick` with `popular` /
+`popular_label` (no flood, no backend) and caches like any query. Envelope
+gains `popular` (chip count). Client: `drupalSettings` gets `popular: bool`;
+`reopen()` (focus, click, ArrowDown) and clearing the input call
+`fetchResults('')`, the one request `reopen()` may make; `show()` closes on an
+empty-query envelope without `popular`. The announcer says "N suggestions
+available". Tests: `PopularSearchesTest` (service, runner, controller).
+
 **Restyle or re-lay-out the panel** — do NOT reach for CSS overrides or edit
 `panel.ts`. The theme already owns `<theme>/components/search_quick`: both
 components declare `neo_install: true`, so neo_alchemist copies them into the
@@ -301,6 +320,9 @@ value the user has not just typed.
   `src/SearchResultSet.php`
 - Search groups: `src/Plugin/search_api/processor/SearchGroup.php`,
   `src/SearchGroupMap.php` (`neo_search.group_map`)
+- Popular searches and the all-results URL: `src/PopularSearches.php`
+  (`neo_search.popular`), `src/PopularSearchList.php`, `src/SearchResultsUrl.php`
+  (`neo_search.results_url`)
 - Card data: `src/SearchItemData.php`, `src/SearchItemDataResolver.php`
   (`neo_search.item_data`), `src/Plugin/views/field/SearchItemDataField.php`
 - Events: `src/Event/NeoSearchQueryEvent.php`, `src/Event/NeoSearchResultsEvent.php`,

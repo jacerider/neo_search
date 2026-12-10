@@ -51,6 +51,8 @@ function neo_search_page_attachments(array &$attachments) {
       'maxChars' => (int) $settings->getValue('max_chars'),
       'debounce' => (int) $settings->getValue('debounce'),
       'breakpoint' => (string) $settings->getValue('breakpoint'),
+      // Whether focusing the empty input fetches the popular searches state.
+      'popular' => !empty($settings->getValue('popular')),
     ];
   }
 

@@ -241,9 +241,14 @@ export default class NeoSearchPanel {
     });
 
     if (this.announcer) {
-      this.announcer.textContent = envelope.empty
-        ? (envelope.emptyMessage || '')
-        : Drupal.formatPlural(envelope.total, '1 result available', '@count results available');
+      if (envelope.popular) {
+        this.announcer.textContent = Drupal.formatPlural(envelope.popular, '1 suggestion available', '@count suggestions available');
+      }
+      else {
+        this.announcer.textContent = envelope.empty
+          ? (envelope.emptyMessage || '')
+          : Drupal.formatPlural(envelope.total, '1 result available', '@count results available');
+      }
     }
   }
 

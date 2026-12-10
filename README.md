@@ -191,6 +191,31 @@ A theme's own copy of `search_quick` needs the chip markup from the module's
 twig to show jump links; the props are `jump_label`, and `count` and `url` on
 each group.
 
+## Popular searches
+
+A curated list of terms per variation, shown as chips when the input is
+focused while empty. Off until the list has a row.
+
+- **Popular searches** tab: a draggable table of rows, each a **term** and an
+  optional **link** (an internal path such as `/catering`, any URI such as
+  `entity:node/1`, or a full URL). A term without a link goes to the
+  all-results URL for that term; with no all-results URL it is dropped. The
+  **Popular searches label** (`popular_label`) heads the chips.
+- The panel asks the endpoint once for the exact empty query (`?q=`), which
+  passes the minimum-length gate only when the list has rows. It is rendered
+  through the same `search_quick` component, with the `popular` prop (a list
+  of `{label, url}`) and `popular_label`, and cached like any query; it never
+  reaches flood control or the backend. The envelope carries `popular`, the
+  number of chips. The client memoizes it, so refocusing, or clearing the
+  input, shows the chips again without a request.
+- Typing fewer than the minimum characters still closes the panel.
+- Elsewhere, `\Drupal::service('neo_search.popular')->get('header')` returns a
+  `PopularSearchList`: `rows` (`label` and a resolved `url`), `label`, and the
+  cacheability to add to whatever renders it.
+
+A theme's own copy of `search_quick` needs the `popular` branch from the
+module's twig to show the chips.
+
 ## Endpoint
 
 `GET /api/neo/search/{variation}?q={text}` → JSON envelope:
