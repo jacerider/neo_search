@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\neo_search\Plugin\ComponentValue;
 
 use Drupal\Component\Utility\Html;
+use Drupal\Core\DependencyInjection\DependencySerializationTrait;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
@@ -41,6 +42,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
   provider: 'views',
 )]
 final class SearchGroupsValue extends ViewsContextValueBase implements ContainerFactoryPluginInterface {
+
+  use DependencySerializationTrait;
 
   /**
    * Constructs the provider.
