@@ -113,7 +113,7 @@
                 {% if type_text %}<span>{{ {'Markets': 'Market'|t, 'Services': 'Service'|t}[type_text]|default(type_text) }}</span>{% endif %}
               </div>
             {% endif %}
-            {% set href = item.link.uri ? neo_uri(item.link.uri, item.link.options) : null %}
+            {% set href = item.link.access and item.link.uri ? neo_uri(item.link.uri, item.link.options) : null %}
             {% if item.title %}
               <div class="mt-1 font-heading text-xl font-black">
                 {% if href %}<a href="{{ href }}" class="text-default transition-colors hover:text-primary">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}
@@ -139,7 +139,7 @@
 {# One overview row: the flat list's badge/title/excerpt, plus the card data
    (thumbnail or initial tile, kicker, meta, badges) when the binding maps it. #}
 {% macro result(item) %}
-  {% set href = item.link.uri ? neo_uri(item.link.uri, item.link.options) : null %}
+  {% set href = item.link.access and item.link.uri ? neo_uri(item.link.uri, item.link.options) : null %}
   {% set has_card = item.image or item.initial %}
   <li class="py-6 first:pt-0{{ has_card ? ' flex gap-5' : '' }}">
     {% if item.image %}

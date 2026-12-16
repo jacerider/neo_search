@@ -189,6 +189,7 @@ props:
     spacing:
       type: spacing
       title: 'Spacing'
+      default: lg
       examples: lg
     gap:
       type: gap
