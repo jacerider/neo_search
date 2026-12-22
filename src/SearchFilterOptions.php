@@ -80,6 +80,11 @@ class SearchFilterOptions {
       return;
     }
     $searchQuery = $query->getSearchApiQuery();
+    // There is no query when Search API gave up on it, as it does for a
+    // disabled index.
+    if (!$searchQuery) {
+      return;
+    }
     $facets = $searchQuery->getOption('search_api_facets', []);
     foreach ($filters as $field) {
       $facets[$field] = [

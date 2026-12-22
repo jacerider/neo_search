@@ -129,6 +129,11 @@ class SearchOverview implements ResetInterface {
     }
     // Merged: SearchFilterOptions adds facets of its own to the same option.
     $searchQuery = $query->getSearchApiQuery();
+    // There is no query when Search API gave up on it, as it does for a
+    // disabled index.
+    if (!$searchQuery) {
+      return;
+    }
     $searchQuery->setOption('search_api_facets', $searchQuery->getOption('search_api_facets', []) + [
       $field => [
         'field' => $field,

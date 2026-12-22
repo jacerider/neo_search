@@ -197,6 +197,20 @@ class SearchListOverviewTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a search whose index is disabled renders without results.
+   *
+   * Search API builds no query then, and both alters used to expect one.
+   */
+  public function testDisabledIndexRendersNothing(): void {
+    $this->enableGroups();
+    $this->index();
+    $this->createSearch();
+    Index::load('site')->disable()->save();
+    $html = $this->renderSearch(['s' => 'foo']);
+    $this->assertStringNotContainsString('foo article one', $html);
+  }
+
+  /**
    * Strips per-render noise so markup can be compared.
    */
   protected function normalize(string $html): string {
